@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, type ReactElement } from 'react';
 import { createLazyFileRoute } from '@tanstack/react-router';
-import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Globe, Search, X, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +19,13 @@ const TILE_COLORS = [
   { deep: '#6b8ead', pastel: '#b8cbd9' },
   { deep: '#e07a5f', pastel: '#f2b5a4' },
 ];
-const PAGE_SIZE = 6;
+const PERIOD_LABELS = {
+  today: 'Aujourd’hui',
+  '7d': '7 derniers jours',
+  '30d': '30 derniers jours',
+} as const;
+type HomePeriod = keyof typeof PERIOD_LABELS;
+const PERIODS = Object.keys(PERIOD_LABELS) as HomePeriod[];
 // The batch stats endpoint caps a request at 100 sites.
 const MAX_BATCH_SITES = 100;
 const SORT_STORAGE_KEY = 'traks.sites.sort';
@@ -42,7 +48,7 @@ function SitesPage(): ReactElement {
   const { current: workspace, isLoading: workspaceLoading } = useWorkspace();
   const [wizardOpen, setWizardOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [period, setPeriod] = useState<HomePeriod>('today');
   const [sort, setSort] = useState<SiteSort>(storedSort);
 
   const {
@@ -77,67 +83,44 @@ function SitesPage(): ReactElement {
     [filteredSites, sort]
   );
 
-  // Sorting by visitors needs today's stats for every matching site, not
-  // just the visible page, so that sort fetches them all (up to the batch
-  // cap); the other sorts keep fetching stats for the visible tiles only.
-  const sortsByStats = sort === 'visitors';
-  const statsPool = orderedSites.slice(0, sortsByStats ? MAX_BATCH_SITES : visibleCount);
-
-  // Stable string key for the fetched site IDs - prevents unnecessary refetches
-  const legacySites = statsPool.filter((site: any) => !site.measurementRevision);
-  const idsJoined = legacySites.map((s: any) => s.id).join(',');
-  const statsSiteIdsKey = useMemo(() => idsJoined, [idsJoined]);
-  const statsSiteIds = useMemo(
-    () => (statsSiteIdsKey ? statsSiteIdsKey.split(',') : []),
-    [statsSiteIdsKey]
-  );
-
-  const {
-    data: batchStatsData,
-    isLoading: batchStatsLoading,
-    isPlaceholderData,
-  } = useQuery({
-    queryKey: ['stats', 'batch', 'today', statsSiteIdsKey],
-    queryFn: () => api.getBatchStats('today', statsSiteIds),
-    enabled: statsSiteIds.length > 0,
+  const statsSiteIdsKey = allSites
+    .filter((site: { measurementRevision?: number }) => !site.measurementRevision)
+    .map((site: { id: string }) => site.id)
+    .join(',');
+  const { data: batchStats, isLoading: batchStatsLoading } = useQuery({
+    queryKey: ['stats', 'batch', workspace?.id, period, statsSiteIdsKey],
+    queryFn: async () => {
+      const ids = statsSiteIdsKey.split(',');
+      const requests = [];
+      for (let offset = 0; offset < ids.length; offset += MAX_BATCH_SITES) {
+        requests.push(api.getBatchStats(period, ids.slice(offset, offset + MAX_BATCH_SITES)));
+      }
+      const batches = await Promise.all(requests);
+      return Object.assign({}, ...batches.map(batch => batch.data));
+    },
+    enabled: !!statsSiteIdsKey,
     staleTime: 60_000,
-    placeholderData: keepPreviousData,
   });
 
-  const batchStats = useMemo(() => (batchStatsData as any)?.data || {}, [batchStatsData]);
-
-  // Busiest first; ties fall back to the name. Sites past the batch cap have
-  // no stats and sort last. While switching to this sort, the placeholder only
-  // holds the previous page's stats; sorting on those would reorder the grid
-  // twice, so the order holds until every fetched site has its numbers.
-  const statsReady =
-    !isPlaceholderData || legacySites.every((s: any) => batchStats[s.id] !== undefined);
   const sortedSites = useMemo(() => {
-    if (!sortsByStats || !statsReady) return orderedSites;
+    if (sort !== 'visitors' || !batchStats) return orderedSites;
     return [...orderedSites].sort(
       (a: any, b: any) =>
         (batchStats[b.id]?.visitors ?? -1) - (batchStats[a.id]?.visitors ?? -1) || byName(a, b)
     );
-  }, [orderedSites, sortsByStats, statsReady, batchStats]);
-
-  // Paginate: show only `visibleCount` sites
-  const visibleSites = sortedSites.slice(0, visibleCount);
-  const hasMore = sortedSites.length > visibleCount;
+  }, [orderedSites, sort, batchStats]);
 
   // Track tiles already rendered so only new ones animate in
   const renderedIdsRef = useRef(new Set<string>());
 
-  // Reset pagination when search changes
   const handleSearchChange = (value: string): void => {
     renderedIdsRef.current.clear();
     setSearch(value);
-    setVisibleCount(PAGE_SIZE);
   };
 
   const handleSortChange = (value: SiteSort): void => {
     renderedIdsRef.current.clear();
     setSort(value);
-    setVisibleCount(PAGE_SIZE);
     try {
       localStorage.setItem(SORT_STORAGE_KEY, value);
     } catch {
@@ -149,6 +132,7 @@ function SitesPage(): ReactElement {
     void queryClient.invalidateQueries({ queryKey: ['workspaces'] });
     void queryClient.invalidateQueries({ queryKey: ['sites'] });
     void queryClient.invalidateQueries({ queryKey: ['stats', 'batch'] });
+    void queryClient.invalidateQueries({ queryKey: ['site-tile-timeseries'] });
   };
 
   return (
@@ -214,6 +198,23 @@ function SitesPage(): ReactElement {
         </div>
       </div>
 
+      {!isLoading && allSites.length > 0 && (
+        <fieldset className="mb-5 flex flex-wrap gap-2">
+          <legend className="sr-only">Période des statistiques</legend>
+          {PERIODS.map(option => (
+            <Button
+              key={option}
+              type="button"
+              variant={period === option ? 'dark' : 'outline'}
+              aria-pressed={period === option}
+              onClick={() => setPeriod(option)}
+            >
+              {PERIOD_LABELS[option]}
+            </Button>
+          ))}
+        </fieldset>
+      )}
+
       {/* Add site wizard modal */}
       <AddSiteWizard open={wizardOpen} onOpenChange={setWizardOpen} workspaceId={workspace?.id} />
 
@@ -268,45 +269,27 @@ function SitesPage(): ReactElement {
           <p className="mt-1 text-[13px] text-[#9B9590]">Try a different search term</p>
         </div>
       ) : (
-        <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {visibleSites.map((site: any, i: number) => {
-              const color = TILE_COLORS[i % TILE_COLORS.length];
-              const isNew = !renderedIdsRef.current.has(site.id);
-              renderedIdsRef.current.add(site.id);
-              const batchIndex = isNew ? i % PAGE_SIZE : 0;
-              return (
-                <SiteTile
-                  key={site.id}
-                  site={site}
-                  color={color}
-                  stats={batchStats[site.id]}
-                  isStatsLoading={batchStatsLoading}
-                  isNew={isNew}
-                  batchIndex={batchIndex}
-                />
-              );
-            })}
-          </div>
-
-          {/* Load more button */}
-          {hasMore && (
-            <div className="mt-8 text-center">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setVisibleCount(prev => prev + PAGE_SIZE);
-                  requestAnimationFrame(() => {
-                    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-                  });
-                }}
-                className="text-[13px] px-8"
-              >
-                Load more
-              </Button>
-            </div>
-          )}
-        </>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {sortedSites.map((site: any, i: number) => {
+            const color = TILE_COLORS[i % TILE_COLORS.length];
+            const isNew = !renderedIdsRef.current.has(site.id);
+            renderedIdsRef.current.add(site.id);
+            const batchIndex = isNew ? i % TILE_COLORS.length : 0;
+            return (
+              <SiteTile
+                key={site.id}
+                site={site}
+                color={color}
+                stats={batchStats?.[site.id]}
+                period={period}
+                periodLabel={PERIOD_LABELS[period]}
+                isStatsLoading={batchStatsLoading}
+                isNew={isNew}
+                batchIndex={batchIndex}
+              />
+            );
+          })}
+        </div>
       )}
     </main>
   );
