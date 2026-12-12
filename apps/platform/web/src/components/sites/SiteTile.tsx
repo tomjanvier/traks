@@ -78,7 +78,13 @@ export function SiteTile({
   isNew,
   batchIndex,
 }: {
-  site: { id: string; name: string; domain: string; favicon?: string | null };
+  site: {
+    id: string;
+    name: string;
+    domain: string;
+    favicon?: string | null;
+    measurementRevision?: number;
+  };
   color: TileColor;
   stats: { visitors: number; pageviews: number; sessions: number } | undefined;
   isStatsLoading: boolean;
@@ -91,6 +97,7 @@ export function SiteTile({
     queryKey: ['site-analytics', site.id, 'spark', 'today'],
     queryFn: () => api.getTimeseries(site.id, 'today'),
     staleTime: 60_000,
+    enabled: !site.measurementRevision,
   });
   const sparkPoints = ((sparkData as any)?.data ?? []) as TimeseriesPoint[];
 
@@ -123,22 +130,28 @@ export function SiteTile({
           </div>
         </div>
 
-        {sparkLoading ? (
-          <div
-            className="mt-3.5 h-11 w-full animate-pulse rounded-xl bg-muted"
-            aria-hidden="true"
-          />
+        {site.measurementRevision ? (
+          <p className="mt-4 text-sm text-muted-foreground">Page views and measurement history</p>
         ) : (
-          <Sparkline points={sparkPoints} color={color} />
-        )}
+          <>
+            {sparkLoading ? (
+              <div
+                className="mt-3.5 h-11 w-full animate-pulse rounded-xl bg-muted"
+                aria-hidden="true"
+              />
+            ) : (
+              <Sparkline points={sparkPoints} color={color} />
+            )}
 
-        {/* Stats - today */}
-        <div className="mt-3.5">
-          <span className="mb-2.5 block text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#9B9590]">
-            Today
-          </span>
-          <SiteTileStats stats={stats} isLoading={isStatsLoading} />
-        </div>
+            {/* Stats - today */}
+            <div className="mt-3.5">
+              <span className="mb-2.5 block text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#9B9590]">
+                Today
+              </span>
+              <SiteTileStats stats={stats} isLoading={isStatsLoading} />
+            </div>
+          </>
+        )}
 
         {/* View analytics footer */}
         <div className="mt-4 flex items-center justify-between">

@@ -41,6 +41,13 @@ export type Bindings = {
    *  `<name>` in `<name>-api`). Absent on instances deployed before it was
    *  stamped; derived from R2_BUCKET_NAME then. */
   TRAKS_INSTANCE?: string;
+  // GA4 is opt-in. The OAuth credentials and AES key are Worker secrets.
+  GA4_ENABLED?: string;
+  GA4_COMPARE_ENABLED?: string;
+  GA4_REDIRECT_URI?: string;
+  GA4_CLIENT_ID?: string;
+  GA4_CLIENT_SECRET?: string;
+  GA4_TOKEN_KEY?: string;
   /** Set by older wizard deploys: the wizard session that created the
    *  instance. No longer used for anything; kept so old bindings type-check. */
   DEPLOY_INSTANCE_ID?: string;

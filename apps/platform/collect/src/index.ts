@@ -12,6 +12,7 @@ import { botName, isDatacenterBot, signalBotName, type RequestSignals } from './
 import { parseUA } from './lib/ua';
 import { parseReferrer } from './lib/referrer';
 import { TRACKER_SCRIPT } from './lib/tracker-script';
+import { measurementRoute } from './measurement';
 import { SiteLiveStore } from './live-store';
 
 export { SiteLiveStore };
@@ -50,6 +51,7 @@ const app = new Hono<{ Bindings: Bindings }>();
 
 // CORS: allow all origins (tracker runs on customer sites)
 app.use('/*', cors({ origin: '*' }));
+app.route('/', measurementRoute);
 
 // Health check
 app.get('/', c => c.json({ name: 'traks-collect', status: 'ok' }));
@@ -66,87 +68,36 @@ app.get('/t.js', c => {
 });
 
 interface SiteAuth {
-  valid: boolean;
-  timezone: string;
-  /** Registered domain, used to reject events forged from other origins. */
+  tz: string;
   domain: string;
-  /** Stable site id. This - never the API key - is the analytics identity:
-   *  the Iceberg partition value and the live DO name. Keys can be rotated or
-   *  revoked; the id cannot, so history survives a key change. */
-  siteId: string;
+  site_id: string;
+  measurement_revision: number;
 }
 
-// Isolate-level auth cache: without it every event costs a D1 read (50M
-// events/mo = 50M row reads). 60s TTL bounds revocation/plan-change lag.
-// Invalid keys are cached too, so key-guessing doesn't hammer D1.
-const AUTH_CACHE_TTL_MS = 60_000;
-const authCache = new Map<string, { auth: SiteAuth; expires: number }>();
-/** Dedupes concurrent first-contact lookups for the same key in one isolate. */
-const authInFlight = new Map<string, Promise<SiteAuth>>();
-
-/**
- * Cached site auth, stale-while-revalidate.
- *
- * Returns a hit immediately even once past its TTL and refreshes in the
- * background, because the refresh is a D1 round trip - 50-250ms from a distant
- * colo - and it used to sit inline on the event response every 60s per key per
- * isolate, plus on every cold isolate. Only a key never seen by this isolate
- * blocks. Worst-case revocation lag doubles to ~120s, which is acceptable for
- * a credential that ships publicly in a script tag.
- *
- * `refresh` must only be called after the rate-limit check has passed, so
- * unknown-key floods still cannot amplify into D1.
- */
-function authenticateSiteCached(
-  db: D1Database,
-  siteKey: string,
-  background: (p: Promise<unknown>) => void
-): SiteAuth | Promise<SiteAuth> {
-  const cached = authCache.get(siteKey);
-  if (cached) {
-    if (cached.expires <= Date.now() && !authInFlight.has(siteKey)) {
-      // Stale: serve now, refresh behind the response.
-      background(authenticateSite(db, siteKey).catch(() => undefined));
-    }
-    return cached.auth;
+async function authenticateLegacySite(db: D1Database, key: string, plausibleDomain?: string) {
+  // A stale positive auth cache would keep the former collector active after a
+  // privacy switch. Read the site mode before parsing any connection data.
+  if (plausibleDomain) {
+    return db
+      .prepare(
+        `
+      SELECT timezone AS tz, domain, id AS site_id, measurement_revision
+      FROM sites WHERE domain = ?
+    `
+      )
+      .bind(normalizeDomain(plausibleDomain))
+      .first<SiteAuth>();
   }
-  // First contact for this key in this isolate - must block.
-  const inFlight = authInFlight.get(siteKey);
-  if (inFlight) return inFlight;
-  const p = authenticateSite(db, siteKey).finally(() => authInFlight.delete(siteKey));
-  authInFlight.set(siteKey, p);
-  return p;
-}
-
-/**
- * Validate the site key AND fetch the site's IANA timezone in one D1 hit.
- * Timezone drives how hour/date/week bucket keys are computed so dashboard
- * aggregations align with the user's local clock, not UTC.
- */
-async function authenticateSite(db: D1Database, siteKey: string): Promise<SiteAuth> {
-  const row = await db
+  return db
     .prepare(
-      `SELECT sites.timezone AS tz, sites.id AS site_id, sites.domain AS domain
-       FROM api_keys
-       INNER JOIN sites ON sites.id = api_keys.site_id
-       WHERE api_keys.key = ? AND api_keys.revoked_at IS NULL
-       LIMIT 1`
+      `
+    SELECT sites.timezone AS tz, sites.domain, sites.id AS site_id, sites.measurement_revision
+    FROM api_keys JOIN sites ON sites.id = api_keys.site_id
+    WHERE api_keys.key = ? AND api_keys.revoked_at IS NULL
+  `
     )
-    .bind(siteKey)
-    .first<{ tz: string | null; site_id: string; domain: string | null }>();
-
-  const auth: SiteAuth = row
-    ? {
-        valid: true,
-        timezone: row.tz || 'UTC',
-        siteId: row.site_id,
-        domain: (row.domain || '').toLowerCase(),
-      }
-    : { valid: false, timezone: 'UTC', siteId: '', domain: '' };
-
-  if (authCache.size > 10_000) authCache.clear();
-  authCache.set(siteKey, { auth, expires: Date.now() + AUTH_CACHE_TTL_MS });
-  return auth;
+    .bind(key)
+    .first<SiteAuth>();
 }
 
 // Cache the HMAC CryptoKey per (site-local) day - avoids importKey() per
@@ -215,46 +166,6 @@ async function generateVisitorId(
  * unique per site (sites_domain_idx), so the domain IS the lookup key. Same
  * stale-while-refresh caching shape as the site-key path.
  */
-const domainAuthCache = new Map<string, { auth: SiteAuth; expires: number }>();
-const domainAuthInFlight = new Map<string, Promise<SiteAuth>>();
-
-async function authenticateDomain(db: D1Database, domain: string): Promise<SiteAuth> {
-  const row = await db
-    .prepare(`SELECT timezone AS tz, id AS site_id, domain FROM sites WHERE domain = ? LIMIT 1`)
-    .bind(normalizeDomain(domain))
-    .first<{ tz: string | null; site_id: string; domain: string | null }>();
-  const auth: SiteAuth = row
-    ? {
-        valid: true,
-        timezone: row.tz || 'UTC',
-        siteId: row.site_id,
-        domain: (row.domain || '').toLowerCase(),
-      }
-    : { valid: false, timezone: 'UTC', siteId: '', domain: '' };
-  if (domainAuthCache.size > 10_000) domainAuthCache.clear();
-  domainAuthCache.set(domain, { auth, expires: Date.now() + AUTH_CACHE_TTL_MS });
-  return auth;
-}
-
-async function authenticateDomainCached(
-  db: D1Database,
-  domain: string,
-  background: (p: Promise<unknown>) => void
-): Promise<SiteAuth> {
-  const cached = domainAuthCache.get(domain);
-  if (cached) {
-    if (cached.expires <= Date.now() && !domainAuthInFlight.has(domain)) {
-      background(authenticateDomain(db, domain).catch(() => undefined));
-    }
-    return cached.auth;
-  }
-  const inFlight = domainAuthInFlight.get(domain);
-  if (inFlight) return inFlight;
-  const p = authenticateDomain(db, domain).finally(() => domainAuthInFlight.delete(domain));
-  domainAuthInFlight.set(domain, p);
-  return p;
-}
-
 /**
  * Does a browser Origin belong to the site that owns the key? The site key is
  * public (it sits in the page source), so without this anyone could inject
@@ -312,7 +223,22 @@ app.post('/api/event', async c => {
     event = result.data;
   }
 
-  // Bot classification first - cheap regex check before any D1 round-trip.
+  // Stamp accepted legacy traffic at arrival, before checking the active mode.
+  const now = new Date();
+
+  // Cut bursts before the database lookup, including unknown site keys.
+  const { success } = await c.env.RATE_LIMIT.limit({ key: event.s });
+  if (!success) return c.json({ error: 'rate limited' }, 429);
+  const current = await authenticateLegacySite(c.env.DB, event.s, pl?.domain);
+  if (!current) return c.json({ error: 'unknown site' }, 403);
+  if (current.measurement_revision) {
+    return c.json({ error: 'Install the current measurement snippet' }, 409);
+  }
+  const site = { siteId: current.site_id, domain: current.domain, timezone: current.tz || 'UTC' };
+  if (!originAllowed(c.req.header('origin') || '', site.domain)) {
+    return c.json({ error: 'origin not allowed for this site' }, 403);
+  }
+
   // The header is capped first: it feeds the bot regexes, the UA parser, and
   // the visitor HMAC, so an oversized UA would burn CPU on the cheapest
   // request. Bot pageviews are stored under event_type 'bot_pageview' (every
@@ -338,35 +264,10 @@ app.post('/api/event', async c => {
   const isBotEvent = !!bot && event.t === 'event' && !isWebmcpCall && isDatacenterBot(bot);
   if (bot && event.t !== 'pageview' && !isWebmcpCall && !isBotEvent) return c.json({ ok: true });
 
-  // Burst guard first (per colo, per site key): unknown keys must be cut here
-  // too, otherwise a flood of random keys becomes an unmetered D1 amplifier.
-  const { success } = await c.env.RATE_LIMIT.limit({ key: event.s });
-  if (!success) return c.json({ error: 'rate limited' }, 429);
-
-  // Site key validation + timezone/domain fetch. Cached per isolate and served
-  // stale while it refreshes behind the response, so only a key this isolate
-  // has never seen puts D1 on the critical path. Placed after the rate limit
-  // so unknown keys still cannot amplify into D1.
-  const site = pl
-    ? await authenticateDomainCached(c.env.DB, pl.domain, p => c.executionCtx.waitUntil(p))
-    : await authenticateSiteCached(c.env.DB, event.s, p => c.executionCtx.waitUntil(p));
-  if (!site.valid) {
-    return c.json({ error: 'unknown site' }, 403);
-  }
-
-  // The key is public, so the origin is what ties an event to its site.
-  if (!originAllowed(c.req.header('origin') || '', site.domain)) {
-    return c.json({ error: 'origin not allowed for this site' }, 403);
-  }
-
   const ip = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for') || '0.0.0.0';
 
   // Geo from Cloudflare request
   const cf = (c.req.raw as unknown as { cf?: Record<string, string | undefined> }).cf || {};
-  // Arrival time is captured before the response; the deferred work below
-  // must not stamp events with whenever the isolate got around to them.
-  const now = new Date();
-
   // Everything past this point - UA/referrer parsing, the visitor-id HMAC,
   // bucket keys, and the dual write - is invisible to the response (always
   // `ok` once auth and origin have passed), so it runs behind it. The visitor

@@ -1,6 +1,21 @@
-import { sqliteTable, text, integer, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
+import {
+  sqliteTable,
+  text,
+  integer,
+  uniqueIndex,
+  index,
+  primaryKey,
+  foreignKey,
+} from 'drizzle-orm/sqlite-core';
 import { createId } from '@paralleldrive/cuid2';
-import type { FunnelStep, SegmentFilters } from '@traks/shared';
+import type {
+  FunnelStep,
+  MeasurementConversion,
+  MeasurementMode,
+  MeasurementRules,
+  MeasurementSource,
+  SegmentFilters,
+} from '@traks/shared';
 
 // ============ Users (owned by Better Auth; app fields alongside) ============
 export const users = sqliteTable(
@@ -162,6 +177,8 @@ export const sites = sqliteTable(
     /** Site favicon as a data URL, fetched server-side on create/domain
      *  change (never from the browser - no third-party favicon services). */
     favicon: text('favicon'),
+    measurementRevision: integer('measurement_revision').notNull().default(0),
+    legacyMeasurementUntil: integer('legacy_measurement_until', { mode: 'timestamp_ms' }),
     timezone: text('timezone').default('UTC').notNull(),
     /** Public dashboard at /share/<id>. Traffic panels are always shown when
      *  public; goals, funnels and custom events each need their own opt-in
@@ -180,7 +197,143 @@ export const sites = sqliteTable(
   ]
 );
 
+// A zero revision on sites denotes the existing collector. Explicit changes
+// append immutable configurations so reported figures stay tied to their rules.
+export const measurementRevisions = sqliteTable(
+  'measurement_revisions',
+  {
+    siteId: text('site_id')
+      .notNull()
+      .references(() => sites.id, { onDelete: 'cascade' }),
+    revision: integer('revision').notNull(),
+    mode: text('mode').$type<MeasurementMode>().notNull(),
+    rules: text('rules', { mode: 'json' }).$type<MeasurementRules>().notNull(),
+    changedAt: integer('changed_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  table => [primaryKey({ columns: [table.siteId, table.revision] })]
+);
+
+export const measurementViews = sqliteTable(
+  'measurement_views',
+  {
+    siteId: text('site_id').notNull(),
+    revision: integer('revision').notNull(),
+    day: text('day').notNull(),
+    page: text('page').notNull(),
+    views: integer('views').notNull(),
+  },
+  table => [
+    primaryKey({ columns: [table.siteId, table.revision, table.day, table.page] }),
+    foreignKey({
+      columns: [table.siteId, table.revision],
+      foreignColumns: [measurementRevisions.siteId, measurementRevisions.revision],
+    }).onDelete('cascade'),
+  ]
+);
+
+export const measurementBrowsers = sqliteTable(
+  'measurement_browsers',
+  {
+    siteId: text('site_id').notNull(),
+    revision: integer('revision').notNull(),
+    day: text('day').notNull(),
+    browser: text('browser').notNull(),
+  },
+  table => [
+    primaryKey({ columns: [table.siteId, table.revision, table.day, table.browser] }),
+    index('measurement_browsers_day_idx').on(table.day),
+    foreignKey({
+      columns: [table.siteId, table.revision],
+      foreignColumns: [measurementRevisions.siteId, measurementRevisions.revision],
+    }).onDelete('cascade'),
+  ]
+);
+
+// Short-lived consented session summaries. Entries retain their first public page and
+// coarse acquisition categories, never navigation history or an event payload.
+export const measurementSessions = sqliteTable(
+  'measurement_sessions',
+  {
+    siteId: text('site_id').notNull(),
+    revision: integer('revision').notNull(),
+    browser: text('browser').notNull(),
+    startedAt: integer('started_at').notNull(),
+    day: text('day').notNull(),
+    lastActivity: integer('last_activity').notNull(),
+    lastSample: integer('last_sample').notNull().default(0),
+    entrance: text('entrance').notNull(),
+    source: text('source').$type<MeasurementSource>().notNull(),
+    device: text('device').notNull(),
+    family: text('family').notNull(),
+    pageviews: integer('pageviews').notNull(),
+    returning: integer('is_returning').notNull(),
+    activeSeconds: integer('active_seconds').notNull().default(0),
+    converted: integer('converted').notNull().default(0),
+  },
+  table => [
+    primaryKey({ columns: [table.siteId, table.revision, table.browser, table.startedAt] }),
+    index('measurement_sessions_by_site_day_idx').on(table.siteId, table.revision, table.day),
+    index('measurement_sessions_by_day_idx').on(table.day),
+    foreignKey({
+      columns: [table.siteId, table.revision],
+      foreignColumns: [measurementRevisions.siteId, measurementRevisions.revision],
+    }).onDelete('cascade'),
+  ]
+);
+
+// Conversion totals are attributed to the UTC day the session started.
+export const measurementConversions = sqliteTable(
+  'measurement_conversions',
+  {
+    siteId: text('site_id').notNull(),
+    revision: integer('revision').notNull(),
+    day: text('day').notNull(),
+    event: text('event').$type<MeasurementConversion>().notNull(),
+    count: integer('count').notNull(),
+  },
+  table => [
+    primaryKey({ columns: [table.siteId, table.revision, table.day, table.event] }),
+    index('measurement_conversions_by_day_idx').on(table.day),
+    foreignKey({
+      columns: [table.siteId, table.revision],
+      foreignColumns: [measurementRevisions.siteId, measurementRevisions.revision],
+    }).onDelete('cascade'),
+  ]
+);
+
 // ============ API Keys ============
+// Credentials and authorization attempts are isolated from native analytics.
+export const ga4Connections = sqliteTable('ga4_connections', {
+  siteId: text('site_id')
+    .primaryKey()
+    .references(() => sites.id, { onDelete: 'cascade' }),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  workspaceId: text('workspace_id').notNull(),
+  grantId: text('grant_id').notNull(),
+  ciphertext: text('ciphertext'),
+  refreshLeaseUntil: integer('refresh_lease_until').default(0).notNull(),
+  propertyId: text('property_id'),
+  propertyName: text('property_name'),
+  selectionId: text('selection_id'),
+  linkedAt: integer('linked_at'),
+});
+
+export const ga4Attempts = sqliteTable('ga4_attempts', {
+  siteId: text('site_id')
+    .primaryKey()
+    .references(() => sites.id, { onDelete: 'cascade' }),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  workspaceId: text('workspace_id').notNull(),
+  stateHash: text('state_hash').notNull().unique(),
+  verifierHash: text('verifier_hash').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  claimed: integer('claimed').default(0).notNull(),
+});
+
 export const apiKeys = sqliteTable(
   'api_keys',
   {

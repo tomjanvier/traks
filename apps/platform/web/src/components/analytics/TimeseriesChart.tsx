@@ -13,7 +13,7 @@ import {
 import type { TimeseriesPoint } from '@traks/shared';
 
 interface TimeseriesChartProps {
-  data: TimeseriesPoint[] | undefined;
+  data: (Pick<TimeseriesPoint, 'date'> & Partial<Omit<TimeseriesPoint, 'date'>>)[] | undefined;
   isLoading: boolean;
   isError?: boolean;
   metric?: 'visitors' | 'pageviews' | 'sessions';

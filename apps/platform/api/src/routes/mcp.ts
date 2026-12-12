@@ -12,7 +12,7 @@
  *     --header "Authorization: Bearer traks_pat_…"
  */
 import type { Context } from 'hono';
-import { PERIODS, trackerSnippet } from '@traks/shared';
+import { PERIODS, trackerSnippet, measurementSnippet, type MeasurementConfig } from '@traks/shared';
 import type { Bindings, Variables } from '../types';
 
 type Ctx = Context<{ Bindings: Bindings; Variables: Variables }>;
@@ -440,13 +440,32 @@ export function mcpHandler(dispatch: Dispatch) {
         // The snippet tool composes its answer from the site response.
         if (tool.name === 'get_tracking_snippet' && res.ok) {
           try {
-            const site = (JSON.parse(text) as { data?: { apiKeys?: { key: string }[] } }).data;
+            const site = (
+              JSON.parse(text) as {
+                data?: { id: string; apiKeys?: { key: string }[]; measurement?: MeasurementConfig };
+              }
+            ).data;
             const key = site?.apiKeys?.[0]?.key;
-            payload = JSON.stringify({
-              siteKey: key ?? null,
-              snippet: key ? trackerSnippet(key, c.env.COLLECT_URL) : null,
-              docs: "Place the snippet in the <head>. Custom events: window.traks('signup', { plan: 'pro' }, 49.99): name, optional flat props object, optional numeric value. Calls made before t.js loads are queued by the stub and flushed on load. SPA navigations, outbound links, and file downloads are tracked automatically.",
-            });
+            if (site?.measurement) {
+              const config = site.measurement;
+              payload = JSON.stringify({
+                siteKey: key ?? null,
+                mode: config.mode,
+                snippet: key ? measurementSnippet(key, c.env.COLLECT_URL, site.id, config) : null,
+                notFoundSnippet: key
+                  ? measurementSnippet(key, c.env.COLLECT_URL, site.id, config, true)
+                  : null,
+                docs:
+                  config.mode === 'cookie'
+                    ? 'Wire your consent manager to traks:consent. Send detail { granted: true, expiresAt } on traks:ready and consent changes; use { granted: false } for denial or withdrawal.'
+                    : 'Install on the exact public hosts and paths configured for this site.',
+              });
+            } else
+              payload = JSON.stringify({
+                siteKey: key ?? null,
+                snippet: key ? trackerSnippet(key, c.env.COLLECT_URL) : null,
+                docs: "Place the snippet in the <head>. Custom events: window.traks('signup', { plan: 'pro' }, 49.99): name, optional flat props object, optional numeric value. Calls made before t.js loads are queued by the stub and flushed on load. SPA navigations, outbound links, and file downloads are tracked automatically.",
+              });
           } catch {
             /* fall through with raw text */
           }

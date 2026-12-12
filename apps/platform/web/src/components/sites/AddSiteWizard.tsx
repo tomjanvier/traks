@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Globe, ArrowRight, Check, CheckCircle2, Copy, Zap } from 'lucide-react';
+import { Globe, ArrowRight, Check, CheckCircle2 } from 'lucide-react';
 import { SiteFavicon } from './SiteFavicon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,9 +20,9 @@ import {
   domainInputError,
   normalizeDomain,
   requiredTextError,
-  trackerSnippet,
+  type MeasurementConfig,
 } from '@traks/shared';
-import { useCollectUrl } from '@/lib/config';
+import { MeasurementInstall } from './Measurement';
 
 type WizardStep = 'details' | 'snippet';
 
@@ -44,12 +44,10 @@ export function AddSiteWizard({
   workspaceId?: string;
 }): ReactElement {
   const queryClient = useQueryClient();
-  const collectUrl = useCollectUrl();
   const [step, setStep] = useState<WizardStep>('details');
   const [name, setName] = useState('');
   const [domain, setDomain] = useState('');
   const [createdSite, setCreatedSite] = useState<CreatedSite | null>(null);
-  const [copied, setCopied] = useState(false);
   const [touched, setTouched] = useState<{ name?: boolean; domain?: boolean }>({});
 
   // Same rules the API enforces, imported rather than restated so a value can
@@ -89,7 +87,6 @@ export function AddSiteWizard({
     setName('');
     setDomain('');
     setCreatedSite(null);
-    setCopied(false);
     setTouched({});
     // Without this a failed create left its error on screen the next time the
     // wizard was opened, blaming the new attempt for the old failure.
@@ -117,15 +114,13 @@ export function AddSiteWizard({
   });
   const favicon = ((siteDetail as any)?.data?.favicon ?? null) as string | null;
 
-  // Empty until the instance config resolves - never guess the collect origin.
-  const snippet = createdSite && collectUrl ? trackerSnippet(createdSite.key, collectUrl) : '';
-
-  const handleCopy = async (): Promise<void> => {
-    if (!snippet) return;
-    await navigator.clipboard.writeText(snippet);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  const config = siteDetail?.data?.measurement as MeasurementConfig | undefined;
+  const measurement = useQuery({
+    queryKey: ['measurement', createdSite?.id, config?.revision, '7'],
+    queryFn: () => api.getMeasurement(createdSite!.id, '7', config?.revision),
+    enabled: false,
+  });
+  const firstView = measurement.data?.data.overview;
 
   const canCreate = !nameError && !domainErr;
 
@@ -263,49 +258,20 @@ export function AddSiteWizard({
                 transition={{ duration: 0.15 }}
                 className="space-y-4"
               >
-                <p className="text-[12.5px] text-[#6E6C7C]">
-                  Add this snippet to the{' '}
-                  <code className="rounded bg-muted px-1.5 py-0.5 text-[12px] font-medium">
-                    &lt;head&gt;
-                  </code>{' '}
-                  of <span className="font-semibold text-[#3D3B4F]">{createdSite?.domain}</span>:
-                </p>
-                {/* Snippet card */}
-                <div className="relative rounded-xl border border-[#e6e5ea] bg-[#F9F8F6] overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#e6e5ea]/60">
-                    <span className="text-[11px] font-medium text-[#B5B0AA] uppercase tracking-wider">
-                      HTML Snippet
-                    </span>
-                    <button
-                      onClick={handleCopy}
-                      className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium text-[#9B9590] hover:text-foreground transition-colors"
-                    >
-                      {copied ? (
-                        <>
-                          <Check className="w-3 h-3 text-[#6E6C7C]" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          Copy
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <pre className="text-[12px] leading-relaxed text-[#3D3B4F] font-mono whitespace-pre-wrap break-all select-all px-4 py-3.5">
-                    {snippet}
-                  </pre>
-                </div>
-
-                {/* Info note */}
-                <div className="flex gap-3 rounded-xl bg-[#F2F1ED] border border-[#E6E4DE] px-4 py-3.5">
-                  <Zap className="w-4 h-4 text-[#6E6C7C] shrink-0 mt-0.5" strokeWidth={1.7} />
-                  <p className="text-[12px] text-[#6E6C7C] leading-relaxed">
-                    1.5 KB gzipped, loads deferred - zero impact on page speed. Data appears within
-                    seconds of the first visit.
+                {createdSite && config ? (
+                  <MeasurementInstall
+                    siteId={createdSite.id}
+                    siteKey={createdSite.key}
+                    config={config}
+                    checking={measurement.isFetching}
+                    received={firstView ? firstView.pageviews + firstView.notFound > 0 : undefined}
+                    onCheck={() => void measurement.refetch()}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Loading the private measurement code…
                   </p>
-                </div>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -328,10 +294,6 @@ export function AddSiteWizard({
             </>
           ) : (
             <>
-              <Button variant="ghost" onClick={handleCopy} className="rounded-xl text-[13px]">
-                <Copy className="w-3.5 h-3.5" />
-                {copied ? 'Copied!' : 'Copy snippet'}
-              </Button>
               <Button onClick={handleClose} className="text-[13px] px-5">
                 <Check className="w-3.5 h-3.5" />
                 Done

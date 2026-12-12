@@ -125,6 +125,8 @@ scripts/           data-platform provisioning, seeding, tracker inlining
 
 Monorepo managed with Yarn workspaces + Turborepo. Requires Node ≥ 20.
 
+Optional integration: [Connect Google Analytics 4 in read-only mode](docs/ga4.md).
+
 ## Getting started
 
 ### Use Traks

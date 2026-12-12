@@ -6,6 +6,7 @@ import type { PeriodParam } from '@traks/shared';
 export type SiteSearch = {
   /** A preset, or a custom range 'YYYY-MM-DD..YYYY-MM-DD'. */
   period?: PeriodParam;
+  ga4?: 'select' | 'denied' | 'error';
   // Click-to-filter params (exact match), mirrored to the API's query fields.
   page?: string;
   source?: string;
@@ -61,5 +62,11 @@ export function validateSiteSearch(search: Record<string, unknown>): SiteSearch 
 }
 
 export const Route = createFileRoute('/portal/site/$siteId')({
-  validateSearch: validateSiteSearch,
+  validateSearch: (search): SiteSearch => {
+    const { ga4 } = search;
+    return {
+      ...validateSiteSearch(search),
+      ga4: ga4 === 'select' || ga4 === 'denied' || ga4 === 'error' ? ga4 : undefined,
+    };
+  },
 });

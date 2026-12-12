@@ -1,6 +1,18 @@
 import { hc } from 'hono/client';
 import type { AppType } from '@traks/platform-api';
-import type { BotGroup, PeriodParam } from '@traks/shared';
+import type {
+  BotGroup,
+  Ga4Status,
+  Ga4Property,
+  Ga4Report,
+  TraksComparison,
+  MeasurementConfig,
+  MeasurementMode,
+  MeasurementOverview,
+  MeasurementRevision,
+  MeasurementRules,
+  PeriodParam,
+} from '@traks/shared';
 import { authClient } from '@/lib/auth-client';
 
 /** Click-to-filter params, passed through to the analytics endpoints. */
@@ -213,6 +225,38 @@ export const api = {
     const res = await client.api.sites[':id'].$get({ param: { id: siteId } });
     await assertOk(res);
     return res.json();
+  },
+
+  async getMeasurement(
+    siteId: string,
+    days: '7' | '30' = '7',
+    revision?: number
+  ): Promise<{
+    data: {
+      config: MeasurementConfig;
+      history: MeasurementRevision[];
+      overview: MeasurementOverview;
+    };
+  }> {
+    const res = await client.api.sites[':id'].measurement.$get({
+      param: { id: siteId },
+      query: { days, ...(revision ? { revision: String(revision) } : {}) },
+    });
+    await assertOk(res);
+    const result = await res.json();
+    if (!('data' in result)) throw new Error('Missing measurement data');
+    return result;
+  },
+
+  async updateMeasurement(
+    siteId: string,
+    data: MeasurementRules & { expectedRevision: number; mode: MeasurementMode }
+  ): Promise<void> {
+    const res = await client.api.sites[':id'].measurement.$patch({
+      param: { id: siteId },
+      json: data,
+    });
+    await assertOk(res);
   },
 
   async updateSite(
@@ -647,4 +691,46 @@ export const api = {
     await assertOk(res);
     return res.json();
   },
+};
+
+// These routes are session-only and private. Google credentials never reach the SPA.
+async function ga4Request<T>(siteId: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api/ga4/sites/${encodeURIComponent(siteId)}/${path}`, {
+    ...init,
+    cache: 'no-store',
+  });
+  await assertOk(res);
+  return res.json() as Promise<T>;
+}
+
+export const ga4Api = {
+  status: (siteId: string): Promise<Ga4Status> => ga4Request<Ga4Status>(siteId, 'status'),
+  connect: (siteId: string): Promise<{ authorizationUrl: string }> =>
+    ga4Request<{ authorizationUrl: string }>(siteId, 'connect', { method: 'POST' }),
+  properties: (
+    siteId: string,
+    page: string | null
+  ): Promise<{ properties: Ga4Property[]; nextPage: string | null }> =>
+    ga4Request<{ properties: Ga4Property[]; nextPage: string | null }>(
+      siteId,
+      page ? `properties?${new URLSearchParams({ page })}` : 'properties'
+    ),
+  link: (siteId: string, propertyId: string): Promise<{ ok: boolean }> =>
+    ga4Request<{ ok: boolean }>(siteId, 'property', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ propertyId }),
+    }),
+  disconnect: (siteId: string): Promise<{ ok: boolean }> =>
+    ga4Request<{ ok: boolean }>(siteId, 'connection', { method: 'DELETE' }),
+  report: (siteId: string, range: { from: string; to: string }): Promise<Ga4Report> =>
+    ga4Request<Ga4Report>(siteId, `report?${new URLSearchParams(range)}`),
+  traksComparison: (
+    siteId: string,
+    range: { from: string; to: string },
+    signal: AbortSignal
+  ): Promise<TraksComparison> =>
+    ga4Request<TraksComparison>(siteId, `traks-comparison?${new URLSearchParams(range)}`, {
+      signal,
+    }),
 };
