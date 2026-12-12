@@ -1,12 +1,14 @@
+import { MEASUREMENT_COOKIE_DAYS, measurementFirstDay } from '@traks/shared';
 import { Hono } from 'hono';
 import { drizzle } from 'drizzle-orm/d1';
-import { eq } from 'drizzle-orm';
+import { eq, lt } from 'drizzle-orm';
 import type { Bindings, Variables } from './types';
 import { getAuth, claimStatus } from './lib/auth';
-import { workspaces } from './db/schema';
+import { ga4Attempts, workspaces } from './db/schema';
 import { getMembership } from './lib/workspaces';
 import { roleAllows } from './lib/permissions';
 import { sitesRoute } from './routes/sites';
+import { ga4Route } from './routes/ga4';
 import { analyticsRoute } from './routes/analytics';
 import { meRoute } from './routes/me';
 import { workspacesRoute } from './routes/workspaces';
@@ -135,6 +137,7 @@ const routes = app
   .route('/api/workspaces', workspacesRoute)
   .route('/api/invitations', invitationsRoute)
   .route('/api/sites', sitesRoute)
+  .route('/api/ga4', ga4Route)
   .route('/api/analytics', analyticsRoute)
   .route('/api/tokens', tokensRoute);
 
@@ -178,6 +181,21 @@ export default {
    *  once a day: Iceberg metadata hygiene (lib/table-maintenance.ts). */
   scheduled(_event: ScheduledEvent, env: Bindings, ctx: ExecutionContext): void {
     ctx.waitUntil(runPrewarm(app, env, ctx));
+    if (new Date(_event.scheduledTime).getUTCMinutes() === 0) {
+      if (env.GA4_ENABLED === 'true') {
+        ctx.waitUntil(
+          drizzle(env.DB).delete(ga4Attempts).where(lt(ga4Attempts.expiresAt, Date.now()))
+        );
+      }
+      const cutoff = measurementFirstDay(MEASUREMENT_COOKIE_DAYS);
+      ctx.waitUntil(
+        env.DB.batch([
+          env.DB.prepare('DELETE FROM measurement_browsers WHERE day < ?').bind(cutoff),
+          env.DB.prepare('DELETE FROM measurement_sessions WHERE day < ?').bind(cutoff),
+          env.DB.prepare('DELETE FROM measurement_conversions WHERE day < ?').bind(cutoff),
+        ])
+      );
+    }
     ctx.waitUntil(
       runTableMaintenance(env, env.ENVIRONMENT === 'production' ? TABLE_PROD : TABLE_DEV)
     );

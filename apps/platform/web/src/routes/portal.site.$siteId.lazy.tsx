@@ -1,4 +1,13 @@
-import { useState, useEffect, useCallback, useRef, type ReactElement, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { createLazyFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
@@ -24,7 +33,13 @@ import type {
   GoalStat,
   BotGroup,
 } from '@traks/shared';
-import { INSTALL_GUIDES, findInstallGuide, guideWithSnippet, trackerSnippet } from '@traks/shared';
+import {
+  customPeriod,
+  INSTALL_GUIDES,
+  findInstallGuide,
+  guideWithSnippet,
+  trackerSnippet,
+} from '@traks/shared';
 import { cn, formatNumber, formatDuration, formatPercentChange } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -82,7 +97,11 @@ import {
   MAX_PROP_FILTERS,
 } from '@traks/shared';
 import { useCollectUrl } from '@/lib/config';
+import { MeasurementOverview, type MeasurementSite } from '@/components/sites/MeasurementOverview';
+import { MeasurementSettings } from '@/components/sites/Measurement';
 import { ShareDialog } from '@/components/sites/ShareDialog';
+
+const Ga4Panel = lazy(() => import('@/components/sites/Ga4Panel'));
 
 // Auto-poll only 'today' - it's served live from the site's Durable Object
 // (millisecond queries, zero ingest delay), so a 15s poll gives a live feel
@@ -270,6 +289,7 @@ function EditSiteModal({
   onOpenChange,
   site,
   siteId,
+  domainLocked = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -279,6 +299,7 @@ function EditSiteModal({
     timezone?: string;
   } | null;
   siteId: string;
+  domainLocked?: boolean;
 }): ReactElement {
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
@@ -342,7 +363,11 @@ function EditSiteModal({
             <Settings className="w-5 h-5 text-foreground" strokeWidth={1.7} />
           </div>
           <DialogTitle>Edit site</DialogTitle>
-          <DialogDescription>Update your site name and domain.</DialogDescription>
+          <DialogDescription>
+            {domainLocked
+              ? 'Update your site name and timezone.'
+              : 'Update your site name and domain.'}
+          </DialogDescription>
         </DialogHeader>
 
         <DialogBody>
@@ -369,6 +394,7 @@ function EditSiteModal({
               <Input
                 placeholder="example.com"
                 value={domain}
+                readOnly={domainLocked}
                 maxLength={253}
                 aria-invalid={touched.domain && !!domainErr}
                 onChange={e => {
@@ -381,7 +407,11 @@ function EditSiteModal({
                   if (e.key === 'Enter') save();
                 }}
               />
-              {touched.domain && domainErr ? (
+              {domainLocked ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  The domain is fixed while measurement is configured.
+                </p>
+              ) : touched.domain && domainErr ? (
                 <FieldError message={domainErr} />
               ) : (
                 <p className="mt-2 text-[12px] text-[#B5B0AA]">
@@ -401,7 +431,9 @@ function EditSiteModal({
                 }}
               />
               <p className="mt-2 text-[12px] text-[#B5B0AA]">
-                Dashboard days and hours are bucketed in this timezone.
+                {domainLocked
+                  ? 'Used in the previous analytics dashboard. The new overview uses UTC.'
+                  : 'Dashboard days and hours are bucketed in this timezone.'}
               </p>
             </div>
             {error && <p className="text-[13px] text-[#e07a5f]">{error}</p>}
@@ -451,6 +483,7 @@ function DeleteSiteModal({
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: ['site', siteId] });
       queryClient.removeQueries({ queryKey: ['site-analytics', siteId] });
+      queryClient.removeQueries({ queryKey: ['measurement', siteId] });
       queryClient.invalidateQueries({ queryKey: ['sites'] });
       onOpenChange(false);
       navigate({ to: '/portal/sites' });
@@ -981,7 +1014,168 @@ function SegmentsMenu({
 function SiteAnalyticsPage(): ReactElement {
   const { siteId } = Route.useParams();
   const search = Route.useSearch();
-  return <SiteDashboard siteId={siteId} search={search} />;
+  return <SignedInDashboard key={siteId} siteId={siteId} search={search} />;
+}
+
+function SignedInDashboard({
+  siteId,
+  search,
+}: {
+  siteId: string;
+  search: SiteSearch;
+}): ReactElement {
+  const [source, setSource] = useState<'native' | 'ga4'>(search.ga4 ? 'ga4' : 'native');
+  const [showSettings, setShowSettings] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const detail = useQuery({
+    queryKey: ['site', siteId],
+    queryFn: () => api.getSite(siteId),
+    staleTime: 300_000,
+  });
+  if (detail.isLoading) return <p className="p-6 text-sm text-muted-foreground">Loading site…</p>;
+  const site = detail.data?.data as MeasurementSite | undefined;
+  if (!site || detail.isError)
+    return (
+      <p className="p-6 text-sm" role="alert">
+        Site could not load.
+      </p>
+    );
+
+  const sourceSwitch = site.ga4Available && (
+    <nav aria-label="Analytics source" className="mx-auto flex max-w-6xl gap-2 px-4 pt-4 sm:px-6">
+      <Button
+        variant={source === 'native' ? 'outline' : 'ghost'}
+        aria-pressed={source === 'native'}
+        onClick={() => setSource('native')}
+      >
+        Traks
+      </Button>
+      <Button
+        variant={source === 'ga4' ? 'outline' : 'ghost'}
+        aria-pressed={source === 'ga4'}
+        onClick={() => setSource('ga4')}
+      >
+        Google Analytics 4
+      </Button>
+    </nav>
+  );
+  if (site.ga4Available && source === 'ga4') {
+    return (
+      <>
+        {sourceSwitch}
+        <Suspense
+          fallback={<p className="p-6 text-sm text-muted-foreground">Loading Google Analytics…</p>}
+        >
+          <Ga4Panel siteId={site.id} domain={site.domain} callback={search.ga4} />
+        </Suspense>
+      </>
+    );
+  }
+
+  if (site.measurement && !showArchive) {
+    return (
+      <>
+        {sourceSwitch}
+        <MeasurementOverview
+          site={{ ...site, measurement: site.measurement }}
+          openArchive={() => setShowArchive(true)}
+          openEdit={() => setEditOpen(true)}
+          openDelete={() => setDeleteOpen(true)}
+        />
+        {site.role === 'owner' && (
+          <>
+            <EditSiteModal
+              open={editOpen}
+              onOpenChange={setEditOpen}
+              site={site}
+              siteId={siteId}
+              domainLocked
+            />
+            <DeleteSiteModal
+              open={deleteOpen}
+              onOpenChange={setDeleteOpen}
+              site={site}
+              siteId={siteId}
+            />
+          </>
+        )}
+      </>
+    );
+  }
+  if (site.measurement && site.legacyMeasurementUntil) {
+    const end = new Date(site.legacyMeasurementUntil);
+    const from = new Date(end.getTime() - 29 * 86_400_000);
+    const date = (value: Date): string => value.toISOString().slice(0, 10);
+    return (
+      <>
+        {sourceSwitch}
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 pt-4">
+          <p className="text-sm text-muted-foreground">
+            Previous analytics · tracking ended {end.toLocaleString()}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {site.role === 'owner' && (
+              <Button variant="ghost" onClick={() => setShareOpen(true)}>
+                Previous sharing settings
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setShowArchive(false)}>
+              Back to current measurement
+            </Button>
+          </div>
+        </div>
+        {site.role === 'owner' && (
+          <ShareDialog
+            open={shareOpen}
+            onOpenChange={setShareOpen}
+            siteId={siteId}
+            siteName={site.name}
+            sharing={{
+              public: Boolean(site.public),
+              publicGoals: Boolean(site.publicGoals),
+              publicFunnels: Boolean(site.publicFunnels),
+              publicEvents: Boolean(site.publicEvents),
+            }}
+          />
+        )}
+        <SiteDashboard
+          siteId={siteId}
+          search={{ ...search, period: search.period ?? customPeriod(date(from), date(end)) }}
+          archive
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      {sourceSwitch}
+      {site.role === 'owner' && (
+        <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
+          <Button
+            variant="outline"
+            aria-expanded={showSettings}
+            onClick={() => setShowSettings(value => !value)}
+          >
+            Measurement settings
+          </Button>
+          {showSettings && (
+            <div className="mt-3 max-w-2xl rounded-[20px] bg-white p-5 shadow-float">
+              <MeasurementSettings
+                siteId={siteId}
+                domain={site.domain}
+                revision={0}
+                config={null}
+              />
+            </div>
+          )}
+        </section>
+      )}
+      <SiteDashboard siteId={siteId} search={search} />
+    </>
+  );
 }
 
 /**
@@ -994,10 +1188,12 @@ export function SiteDashboard({
   siteId,
   search,
   shared,
+  archive = false,
 }: {
   siteId: string;
   search: SiteSearch;
   shared?: PublicSiteInfo;
+  archive?: boolean;
 }): ReactElement {
   const statsApi: StatsApi = shared ? publicStatsApi : api;
   // URL state lives on whichever route is showing the dashboard.
@@ -1617,7 +1813,7 @@ export function SiteDashboard({
     : (siteData as any)?.data;
   // Members are view-only: manage affordances render only once the site has
   // loaded with an owner role (server enforces regardless).
-  const canManage = !!site && site.role !== 'member';
+  const canManage = !archive && !!site && site.role !== 'member';
   const currentVisitors: number | null = realtime.data?.currentVisitors ?? null;
 
   if (siteError || (!siteLoading && !site)) {

@@ -84,7 +84,8 @@ function SitesPage(): ReactElement {
   const statsPool = orderedSites.slice(0, sortsByStats ? MAX_BATCH_SITES : visibleCount);
 
   // Stable string key for the fetched site IDs - prevents unnecessary refetches
-  const idsJoined = statsPool.map((s: any) => s.id).join(',');
+  const legacySites = statsPool.filter((site: any) => !site.measurementRevision);
+  const idsJoined = legacySites.map((s: any) => s.id).join(',');
   const statsSiteIdsKey = useMemo(() => idsJoined, [idsJoined]);
   const statsSiteIds = useMemo(
     () => (statsSiteIdsKey ? statsSiteIdsKey.split(',') : []),
@@ -110,7 +111,7 @@ function SitesPage(): ReactElement {
   // holds the previous page's stats; sorting on those would reorder the grid
   // twice, so the order holds until every fetched site has its numbers.
   const statsReady =
-    !isPlaceholderData || statsPool.every((s: any) => batchStats[s.id] !== undefined);
+    !isPlaceholderData || legacySites.every((s: any) => batchStats[s.id] !== undefined);
   const sortedSites = useMemo(() => {
     if (!sortsByStats || !statsReady) return orderedSites;
     return [...orderedSites].sort(

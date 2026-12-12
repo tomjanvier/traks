@@ -6,6 +6,14 @@ ships separately and is not listed here.
 
 ## Unreleased
 
+### Added
+
+- Optional comparison of Traks and Google Analytics 4 for the same site, exact hostname and date range. Each source keeps its own figures, with differences shown only on compatible data.
+
+- Optional read-only Google Analytics 4 connection per site. The owner who links a property can view its Google totals, daily traffic, channels and devices in a separate report. Native analytics and their history remain independent.
+
+- New sites start with storage-free measurement of public pages and 404s. Owners can configure exact domains and pages, or opt in to consented browser measurement. Existing sites switch only when an owner changes their measurement settings. The overview keeps separate figures for each configuration. Consented measurement adds sessions, returning browsers, engagement, entry pages, acquisition categories, device and browser groups, and explicitly configured conversions.
+
 ## 0.1.48 - 2026-11-04
 
 ### Fixed

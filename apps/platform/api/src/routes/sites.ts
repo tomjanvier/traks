@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { validate } from '../lib/validate';
-import { eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { createId } from '@paralleldrive/cuid2';
 import {
   createSiteSchema,
@@ -11,9 +11,18 @@ import {
   createGoalSchema,
   createFunnelSchema,
   createSegmentSchema,
+  measurementUpdateSchema,
 } from '@traks/shared';
 import { requireAuth } from '../middleware/auth';
-import { sites, apiKeys, goals, funnels, segments, users } from '../db/schema';
+import {
+  sites,
+  apiKeys,
+  goals,
+  funnels,
+  segments,
+  users,
+  measurementRevisions,
+} from '../db/schema';
 import {
   siteAccessFilter,
   siteManageFilter,
@@ -23,6 +32,8 @@ import {
   ensureDefaultWorkspace,
 } from '../lib/workspaces';
 import { roleAllows } from '../lib/permissions';
+import { measurementConfiguration, readMeasurementOverview } from '../lib/measurement';
+import { ga4Config } from '../lib/ga4-oauth';
 import { fetchSiteFavicon } from '../lib/favicon';
 import type { Bindings, Variables } from '../types';
 
@@ -149,6 +160,14 @@ export const sitesRoute = app
           name: body.name,
           domain: body.domain,
           timezone: body.timezone,
+          measurementRevision: 1,
+        }),
+        db.insert(measurementRevisions).values({
+          siteId,
+          revision: 1,
+          mode: 'private',
+          rules: { hosts: [body.domain], pages: ['/'] },
+          changedAt: new Date(),
         }),
         db.insert(apiKeys).values({
           siteId,
@@ -218,7 +237,118 @@ export const sitesRoute = app
       ? await db.select().from(apiKeys).where(eq(apiKeys.siteId, siteId))
       : [];
 
-    return c.json({ data: { ...access.site, apiKeys: keys, role: access.role } });
+    const [current] = access.site.measurementRevision
+      ? await db
+          .select()
+          .from(measurementRevisions)
+          .where(
+            and(
+              eq(measurementRevisions.siteId, siteId),
+              eq(measurementRevisions.revision, access.site.measurementRevision)
+            )
+          )
+      : [];
+    return c.json({
+      data: {
+        ...access.site,
+        apiKeys: keys.filter(key => !key.revokedAt),
+        role: access.role,
+        ga4Available:
+          access.role === 'owner' && Boolean(access.site.workspaceId && ga4Config(c.env)),
+        measurement: current ? measurementConfiguration(current) : null,
+      },
+    });
+  })
+
+  .get(
+    '/:id/measurement',
+    requireAuth,
+    validate(
+      'query',
+      z.object({
+        days: z.enum(['7', '30']).default('7'),
+        revision: z.coerce.number().int().positive().optional(),
+      })
+    ),
+    async c => {
+      const siteId = c.req.param('id');
+      const db = c.get('db')!;
+      const access = await getSiteAccess(db, c.get('userId')!, siteId, c.get('tokenWorkspaceId'));
+      if (!access || !access.site.measurementRevision) return c.json({ error: 'Not found' }, 404);
+
+      const { revision = access.site.measurementRevision, days } = c.req.valid('query');
+      const history = await db
+        .select()
+        .from(measurementRevisions)
+        .where(eq(measurementRevisions.siteId, siteId))
+        .orderBy(desc(measurementRevisions.revision));
+      const index = history.findIndex(row => row.revision === revision);
+      const selected = history[index];
+      if (!selected) return c.json({ error: 'Not found' }, 404);
+      const config = measurementConfiguration(selected);
+      return c.json({
+        data: {
+          config,
+          history: history.map(({ revision, mode, changedAt }) => ({
+            revision,
+            mode,
+            changedAt: changedAt.toISOString(),
+          })),
+          overview: await readMeasurementOverview(
+            db,
+            siteId,
+            config,
+            Number(days),
+            history[index - 1]?.changedAt
+          ),
+        },
+      });
+    }
+  )
+  .patch('/:id/measurement', requireAuth, validate('json', measurementUpdateSchema), async c => {
+    const siteId = c.req.param('id');
+    const db = c.get('db')!;
+    const access = await getSiteAccess(db, c.get('userId')!, siteId, c.get('tokenWorkspaceId'));
+    if (!access) return c.json({ error: 'Not found' }, 404);
+    if (!roleAllows(access.role, { site: ['update'] })) {
+      return c.json({ error: 'Your workspace role does not allow this change' }, 403);
+    }
+    const { expectedRevision, mode, hosts, pages, conversions } = c.req.valid('json');
+    if (
+      !hosts.every(host => host === access.site.domain || host.endsWith(`.${access.site.domain}`))
+    ) {
+      return c.json({ error: 'Use only this site’s domain and its exact subdomains' }, 400);
+    }
+    const revision = expectedRevision + 1;
+    const now = Date.now();
+    const [inserted, updated] = await c.env.DB.batch([
+      c.env.DB.prepare(
+        `
+        INSERT INTO measurement_revisions (site_id, revision, mode, rules, changed_at)
+        SELECT id, ?, ?, ?, ? FROM sites
+        WHERE id = ? AND measurement_revision = ? AND domain = ?
+      `
+      ).bind(
+        revision,
+        mode,
+        JSON.stringify({ hosts, pages, conversions }),
+        now,
+        siteId,
+        expectedRevision,
+        access.site.domain
+      ),
+      c.env.DB.prepare(
+        `
+        UPDATE sites SET measurement_revision = ?,
+          legacy_measurement_until = CASE WHEN measurement_revision = 0 THEN ? ELSE legacy_measurement_until END
+        WHERE id = ? AND measurement_revision = ? AND domain = ?
+      `
+      ).bind(revision, now, siteId, expectedRevision, access.site.domain),
+    ]);
+    if (!inserted.meta.changes || !updated.meta.changes) {
+      return c.json({ error: 'Site settings changed. Refresh and try again.' }, 409);
+    }
+    return c.json({ data: { revision } });
   })
 
   // Update a site (owners only)
@@ -232,7 +362,7 @@ export const sitesRoute = app
     if (!manageSite.ok) return c.json({ error: manageSite.error }, manageSite.status);
 
     try {
-      await db
+      const [updatedSite] = await db
         .update(sites)
         .set({
           name: body.name,
@@ -240,7 +370,15 @@ export const sitesRoute = app
           ...(body.timezone ? { timezone: body.timezone } : {}),
           updatedAt: new Date(),
         })
-        .where(eq(sites.id, siteId));
+        .where(
+          and(
+            eq(sites.id, siteId),
+            sql`(${sites.measurementRevision} = 0 OR ${sites.domain} = ${body.domain})`
+          )
+        )
+        .returning({ id: sites.id });
+      if (!updatedSite)
+        return c.json({ error: 'The site domain is fixed while measurement is configured' }, 409);
     } catch (err: any) {
       if (err?.message?.includes('UNIQUE constraint failed')) {
         return c.json({ error: 'Domain is already in use' }, 409);
