@@ -72,6 +72,7 @@ export function MeasurementInstall({
   onCheck: () => void;
 }): ReactElement {
   const collectUrl = useCollectUrl();
+  const [builtInConsent, setBuiltInConsent] = useState(false);
   return (
     <ol className="list-decimal space-y-4 pl-5 text-sm">
       <li>
@@ -89,10 +90,26 @@ export function MeasurementInstall({
           Add the tag to allowed public pages, replacing any previous tracker tag. If you use a
           Content Security Policy, allow the collector origin in script-src and connect-src.
         </p>
+        {config.mode === 'cookie' && (
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={builtInConsent}
+              onChange={event => setBuiltInConsent(event.target.checked)}
+            />
+            <span>
+              Use the built-in consent banner
+              <span className="block text-muted-foreground">
+                Select this if you do not already manage analytics consent on your site.
+              </span>
+            </span>
+          </label>
+        )}
         {collectUrl ? (
           <Code
             label="Public pages"
-            code={measurementSnippet(siteKey, collectUrl, siteId, config)}
+            code={measurementSnippet(siteKey, collectUrl, siteId, config, false, builtInConsent)}
           />
         ) : (
           <p className="text-muted-foreground">Loading your collector address…</p>
@@ -105,11 +122,11 @@ export function MeasurementInstall({
             </p>
             <Code
               label="Public 404 template"
-              code={measurementSnippet(siteKey, collectUrl, siteId, config, true)}
+              code={measurementSnippet(siteKey, collectUrl, siteId, config, true, builtInConsent)}
             />
           </details>
         )}
-        {config.mode === 'cookie' && (
+        {config.mode === 'cookie' && !builtInConsent && (
           <details open>
             <summary className="cursor-pointer rounded py-1 font-medium">
               Connect your consent banner
@@ -324,7 +341,7 @@ export function MeasurementSettings({
         <span>
           These are public pages. Saving starts a new measurement history and replaces the previous
           tracking code.
-          {mode === 'cookie' && ' I will connect the consent banner before installing it.'}
+          {mode === 'cookie' && ' I will set up analytics consent when installing the tracker.'}
         </span>
       </label>
       {(error || mutation.error) && (

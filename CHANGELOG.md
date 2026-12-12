@@ -8,6 +8,8 @@ ships separately and is not listed here.
 
 ### Added
 
+- Optional built-in consent banner for cookie measurement, with French and English copy and a privacy button to withdraw consent. The banner closes as soon as the choice is saved.
+
 - Optional comparison of Traks and Google Analytics 4 for the same site, exact hostname and date range. Each source keeps its own figures, with differences shown only on compatible data.
 
 - Optional read-only Google Analytics 4 connection per site. The owner who links a property can view its Google totals, daily traffic, channels and devices in a separate report. Native analytics and their history remain independent.
