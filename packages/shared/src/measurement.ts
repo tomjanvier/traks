@@ -157,12 +157,14 @@ export function measurementSnippet(
   collectUrl: string,
   siteId: string,
   config: MeasurementConfig,
-  notFound = false
+  notFound = false,
+  builtInConsent = false
 ): string {
   const { revision, mode, hosts, pages, conversions } = config;
   const settings = htmlAttribute(
     JSON.stringify({ site: key, siteId, revision, mode, hosts, pages, conversions })
   );
-  const src = htmlAttribute(new URL('/measure-v1.js', collectUrl).href);
+  const script = mode === 'cookie' && builtInConsent ? '/measure-consent-v1.js' : '/measure-v1.js';
+  const src = htmlAttribute(new URL(script, collectUrl).href);
   return `<script src="${src}" defer crossorigin="anonymous" referrerpolicy="no-referrer" data-traks="${settings}"${notFound ? ' data-404' : ''}></script>`;
 }

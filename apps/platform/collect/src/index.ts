@@ -12,6 +12,7 @@ import { botName, isDatacenterBot, signalBotName, type RequestSignals } from './
 import { parseUA } from './lib/ua';
 import { parseReferrer } from './lib/referrer';
 import { TRACKER_SCRIPT } from './lib/tracker-script';
+import { LEGACY_CONSENT_SCRIPT } from './lib/legacy-consent-script';
 import { measurementRoute } from './measurement';
 import { SiteLiveStore } from './live-store';
 
@@ -66,6 +67,13 @@ app.get('/t.js', c => {
     'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',
   });
 });
+
+app.get('/consent-legacy-v1.js', c =>
+  c.text(LEGACY_CONSENT_SCRIPT, 200, {
+    'Content-Type': 'application/javascript; charset=utf-8',
+    'Cache-Control': 'public, max-age=3600',
+  })
+);
 
 interface SiteAuth {
   tz: string;

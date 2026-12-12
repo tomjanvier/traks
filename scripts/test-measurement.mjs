@@ -62,6 +62,36 @@ async function apply(db, files) {
   }
 }
 
+function simulatedElement(tag) {
+  return Object.assign(new EventTarget(), {
+    tag,
+    children: [],
+    style: {},
+    attributes: new Map(),
+    append(...children) {
+      for (const child of children) {
+        child.remove();
+        this.children.push(child);
+        child.parent = this;
+      }
+    },
+    remove() {
+      if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1);
+      this.parent = undefined;
+    },
+    setAttribute(name, value) {
+      this.attributes.set(name, value);
+    },
+    contains(node) {
+      return this === node || this.children.some(child => child.contains(node));
+    },
+    attachShadow() {
+      return (this.shadowRoot = simulatedElement('shadowRoot'));
+    },
+    focus() {},
+  });
+}
+
 function simulatedPage({
   tracker,
   config,
@@ -70,6 +100,8 @@ function simulatedPage({
   reject = false,
   navigator = {},
   referrer,
+  choiceStore,
+  legacy = false,
 }) {
   const pending = new Set();
   const events = [];
@@ -92,8 +124,10 @@ function simulatedPage({
     visibilityState: { writable: true, value: 'visible' },
     currentScript: {
       value: {
-        src: collection + '/measure-v1.js',
-        dataset: { traks: JSON.stringify(config) },
+        src: collection + (legacy ? '/consent-legacy-v1.js' : '/measure-v1.js'),
+        dataset: legacy
+          ? { traksLegacy: JSON.stringify(config) }
+          : { traks: JSON.stringify(config) },
         hasAttribute: () => notFound,
       },
     },
@@ -123,6 +157,21 @@ function simulatedPage({
       },
     }
   );
+  const session = new Map();
+  const storage = map => ({
+    getItem: key => map.get(key) ?? null,
+    setItem: (key, value) => map.set(key, value),
+    removeItem: key => map.delete(key),
+  });
+  const sessionStorage = legacy ? storage(session) : noStorage;
+  Object.assign(document, {
+    documentElement: { lang: 'fr' },
+    body: simulatedElement('body'),
+    readyState: 'complete',
+    createElement: simulatedElement,
+  });
+  Object.assign(client, { localStorage: choiceStore ? storage(choiceStore) : noStorage });
+  const history = { pushState() {}, replaceState() {} };
   // A deterministic clock tests expiry without sleeping.
   class Clock extends Date {
     static now() {
@@ -131,6 +180,10 @@ function simulatedPage({
   }
   vm.runInNewContext(tracker, {
     window: client,
+    get location() {
+      return client.location;
+    },
+    history,
     document,
     navigator,
     Event,
@@ -138,7 +191,7 @@ function simulatedPage({
     crypto: webcrypto,
     Date: Clock,
     localStorage: noStorage,
-    sessionStorage: noStorage,
+    sessionStorage,
     fetch: (url, init) => {
       const job = Promise.resolve().then(() => {
         events.push({ url, init, body: JSON.parse(init.body) });
@@ -149,9 +202,23 @@ function simulatedPage({
       return job;
     },
   });
+  const surface = () => document.body.children[0]?.shadowRoot.children[0];
+  const findLabel = (label, node = surface()) =>
+    node?.textContent === label
+      ? node
+      : node?.children.map(child => findLabel(label, child)).find(Boolean);
   return {
     events,
     cookies,
+    surface: () => surface()?.tag,
+    session,
+    click: label => {
+      const target = findLabel(label);
+      assert.ok(target, 'Missing button: ' + label);
+      target.dispatchEvent(new Event('click'));
+    },
+    syncChoice: key => client.dispatchEvent(Object.assign(new Event('storage'), { key })),
+
     cookieReads: () => reads,
     cookieValue: () => cookie,
     grant: (age = 60_000) =>
@@ -164,7 +231,8 @@ function simulatedPage({
       client.dispatchEvent(new CustomEvent('traks:consent', { detail: { granted: false } })),
     nextPage: (destination = url) => {
       client.location = new URL(destination);
-      client.dispatchEvent(new CustomEvent('traks:page'));
+      if (legacy) history.pushState();
+      else client.dispatchEvent(new CustomEvent('traks:page'));
     },
     convert: detail => client.dispatchEvent(new CustomEvent('traks:conversion', { detail })),
     show: visible => {
@@ -605,6 +673,150 @@ test('measurement modes persist only permitted data and keep legacy ingestion op
     assert.equal(home.events[0].init.credentials, 'omit');
     assert.equal(home.events[0].init.referrerPolicy, 'no-referrer');
   });
+
+  await t.test(
+    'built-in consent closes immediately and matches storage and collection',
+    async () => {
+      const response = await status(
+        collectorWorker.fetch(collection + '/measure-consent-v1.js'),
+        200
+      );
+      const bannerTracker = await response.text();
+      const cookieConfig = { ...config, mode: 'cookie', revision: 2, pages: ['/', '/about'] };
+      const storage = new Map();
+      const key = 'traks-consent-v1:' + id;
+      const makePage = overrides =>
+        simulatedPage({
+          tracker: bannerTracker,
+          config: cookieConfig,
+          choiceStore: storage,
+          ...overrides,
+        });
+
+      const page = makePage();
+      await page.flush();
+      assert.equal(page.surface(), 'section');
+      assert.equal(page.events.length + page.cookieReads() + page.cookies.length + storage.size, 0);
+      page.grant(); // The built-in option uses its own explicit choice.
+      await page.flush();
+      assert.equal(page.events.length, 0);
+
+      page.click('Autoriser');
+      assert.equal(page.surface(), 'button');
+      assert.equal(JSON.parse(storage.get(key)).allow, true);
+      await page.flush();
+      assert.equal(page.events.at(-1).body.kind, 'view');
+      assert.notEqual(page.cookieValue(), '');
+
+      const reload = makePage();
+      await reload.flush();
+      assert.equal(reload.surface(), 'button');
+      assert.equal(reload.events.at(-1).body.kind, 'view');
+      reload.nextPage(publicSite + '/about?secret=value');
+      await reload.flush();
+      assert.equal(reload.events.at(-1).body.page, 1);
+      assert.doesNotMatch(JSON.stringify(reload.events.map(item => item.body)), /secret|value/);
+
+      reload.click('Confidentialité');
+      reload.click('Retirer mon accord');
+      assert.equal(reload.surface(), 'button');
+      assert.equal(reload.cookieValue(), '');
+      assert.equal(JSON.parse(storage.get(key)).allow, false);
+      await reload.flush();
+      const count = reload.events.length;
+      reload.nextPage();
+      await reload.flush();
+      assert.equal(reload.events.length, count);
+      page.syncChoice(key);
+      assert.equal(page.cookieValue(), '');
+
+      const refusedReload = makePage();
+      assert.equal(refusedReload.surface(), 'button');
+      await refusedReload.flush();
+      assert.equal(refusedReload.events.length, 0);
+      storage.clear();
+      const refusedFirst = makePage();
+      refusedFirst.click('Refuser');
+      assert.equal(refusedFirst.surface(), 'button');
+      assert.equal(JSON.parse(storage.get(key)).allow, false);
+      await refusedFirst.flush();
+      assert.equal(refusedFirst.events.length, 0);
+
+      storage.set(key, JSON.stringify({ allow: true, until: 1_800_000_005_000 }));
+      const expiring = makePage();
+      await expiring.flush();
+      assert.notEqual(expiring.cookieValue(), '');
+      expiring.advance(5000);
+      assert.equal(expiring.surface(), 'section');
+      assert.equal(expiring.cookieValue(), '');
+
+      const privatePage = simulatedPage({ tracker: bannerTracker, config });
+      await privatePage.flush();
+      assert.equal(privatePage.surface(), undefined);
+      assert.equal(privatePage.cookieReads() + privatePage.cookies.length, 0);
+      assert.deepEqual(privatePage.events[0].body, payload);
+
+      const gpc = makePage({ navigator: { globalPrivacyControl: true } });
+      assert.equal(gpc.surface(), undefined);
+      await gpc.flush();
+      assert.equal(gpc.events.length, 0);
+
+      const unavailable = simulatedPage({ tracker: bannerTracker, config: cookieConfig });
+      unavailable.click('Autoriser');
+      assert.equal(unavailable.surface(), 'section');
+      await unavailable.flush();
+      assert.equal(unavailable.events.length, 0);
+      assert.equal(unavailable.cookieReads(), 0);
+    }
+  );
+
+  await t.test(
+    'legacy consent keeps existing choices and routes, and removes its session on withdrawal',
+    async () => {
+      const response = await status(
+        collectorWorker.fetch(collection + '/consent-legacy-v1.js'),
+        200
+      );
+      const legacy = await response.text();
+      const key = 'tomstats-consent-v1';
+      const storage = new Map([[key, JSON.stringify({ allow: true, until: 1_800_000_010_000 })]]);
+      const page = simulatedPage({
+        tracker: legacy,
+        legacy: true,
+        choiceStore: storage,
+        url: publicSite + '/missing/path?private=email',
+        notFound: true,
+        config: { siteKey: 'fixture', hosts: ['example.test'], pages: { '/': '/' }, spa: true },
+      });
+      assert.equal(page.surface(), 'button');
+      await page.flush();
+      assert.deepEqual(
+        page.events.map(event => event.body.p),
+        ['/404', '/404']
+      );
+      page.nextPage(publicSite + '/');
+      page.nextPage(publicSite + '/private#token');
+      page.nextPage(publicSite + '/');
+      await page.flush();
+      assert.deepEqual(
+        page.events.map(event => event.body.p),
+        ['/404', '/404', '/', '/']
+      );
+      for (const { body, init } of page.events) {
+        assert.doesNotMatch(JSON.stringify(body), /missing|private|token|email/);
+        assert.equal(init.referrerPolicy, 'no-referrer');
+      }
+      assert.equal(page.session.size, 1);
+      page.click('Confidentialité');
+      page.click('Retirer mon accord');
+      assert.equal(page.surface(), 'button');
+      assert.equal(page.session.size, 0);
+      assert.equal(JSON.parse(storage.get(key)).allow, false);
+      page.nextPage(publicSite + '/');
+      await page.flush();
+      assert.equal(page.events.length, 4);
+    }
+  );
 
   await t.test(
     'cookie needs consent, respects withdrawal and expires without renewal',

@@ -1,7 +1,8 @@
 import { ACTIVE_SAMPLE_SECONDS, MEASUREMENT_COOKIE_SECONDS } from '@traks/shared';
+import { CONSENT_BANNER } from './consent-banner';
 
 // The collector serves this browser script verbatim across build targets.
-export const MEASUREMENT_SCRIPT = String.raw`(function runMeasurementTracker(maxCookieSeconds, sampleSeconds) {
+const scriptBody = String.raw`(function runMeasurementTracker(maxCookieSeconds, sampleSeconds, mountConsentBanner) {
   const script = document.currentScript;
   if (!script?.dataset.traks || window.location.protocol !== 'https:')
     return;
@@ -208,8 +209,7 @@ export const MEASUREMENT_SCRIPT = String.raw`(function runMeasurementTracker(max
     else
       expiryTimer = window.setTimeout(scheduleExpiry, Math.min(remaining, 2_147_483_647));
   }
-  window.addEventListener('traks:consent', event => {
-    const signal = event.detail;
+  function applyConsent(signal) {
     if (signal?.granted === false || optedOut()) {
       clearConsent();
       return;
@@ -237,6 +237,27 @@ export const MEASUREMENT_SCRIPT = String.raw`(function runMeasurementTracker(max
     scheduleExpiry();
     if (firstGrant)
       trackCurrentPage();
-  });
-  window.dispatchEvent(new Event('traks:ready'));
-})(${MEASUREMENT_COOKIE_SECONDS}, ${ACTIVE_SAMPLE_SECONDS});`;
+  }
+  if (mountConsentBanner) {
+    if (optedOut())
+      return;
+    mountConsentBanner({
+      key: 'traks-consent-v1:' + config.siteId,
+      maxAgeSeconds: maxCookieSeconds,
+      brand: 'Traks',
+      usesCookie: true,
+      onChoice: choice => {
+        if (choice?.allow)
+          applyConsent({ granted: true, expiresAt: choice.until });
+        else if (choice?.allow === false || consentEnd)
+          applyConsent({ granted: false });
+      },
+    });
+  } else {
+    window.addEventListener('traks:consent', event => applyConsent(event.detail));
+    window.dispatchEvent(new Event('traks:ready'));
+  }
+})`;
+const args = `${MEASUREMENT_COOKIE_SECONDS}, ${ACTIVE_SAMPLE_SECONDS}`;
+export const MEASUREMENT_SCRIPT = `${scriptBody}(${args});`;
+export const MEASUREMENT_SCRIPT_WITH_CONSENT = `${scriptBody}(${args}, ${CONSENT_BANNER});`;

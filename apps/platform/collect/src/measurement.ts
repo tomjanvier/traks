@@ -7,7 +7,7 @@ import {
   type MeasurementMode,
   type MeasurementRules,
 } from '@traks/shared';
-import { MEASUREMENT_SCRIPT } from './lib/measurement-script';
+import { MEASUREMENT_SCRIPT, MEASUREMENT_SCRIPT_WITH_CONSENT } from './lib/measurement-script';
 import {
   activeMeasurement,
   sessionActivity,
@@ -45,6 +45,12 @@ const scopeSchema = z
 const app = new Hono<Env>();
 app.get('/measure-v1.js', c =>
   c.text(MEASUREMENT_SCRIPT, 200, {
+    'Content-Type': 'application/javascript; charset=utf-8',
+    'Cache-Control': 'public, max-age=3600',
+  })
+);
+app.get('/measure-consent-v1.js', c =>
+  c.text(MEASUREMENT_SCRIPT_WITH_CONSENT, 200, {
     'Content-Type': 'application/javascript; charset=utf-8',
     'Cache-Control': 'public, max-age=3600',
   })
