@@ -20,9 +20,9 @@ const TILE_COLORS = [
   { deep: '#e07a5f', pastel: '#f2b5a4' },
 ];
 const PERIOD_LABELS = {
-  today: 'Aujourd’hui',
-  '7d': '7 derniers jours',
-  '30d': '30 derniers jours',
+  today: 'Today',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
 } as const;
 type HomePeriod = keyof typeof PERIOD_LABELS;
 const PERIODS = Object.keys(PERIOD_LABELS) as HomePeriod[];
@@ -200,7 +200,7 @@ function SitesPage(): ReactElement {
 
       {!isLoading && allSites.length > 0 && (
         <fieldset className="mb-5 flex flex-wrap gap-2">
-          <legend className="sr-only">Période des statistiques</legend>
+          <legend className="sr-only">Statistics period</legend>
           {PERIODS.map(option => (
             <Button
               key={option}
