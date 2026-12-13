@@ -16,6 +16,10 @@ ships separately and is not listed here.
 
 - New sites start with storage-free measurement of public pages and 404s. Owners can configure exact domains and pages, or opt in to consented browser measurement. Existing sites switch only when an owner changes their measurement settings. The overview keeps separate figures for each configuration. Consented measurement adds sessions, returning browsers, engagement, entry pages, acquisition categories, device and browser groups, and explicitly configured conversions.
 
+### Changed
+
+- The Sites page now lists every site and lets you switch its overview statistics and visitor chart between today, the last 7 days, and the last 30 days.
+
 ## 0.1.48 - 2026-11-04
 
 ### Fixed

@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
-import type { TimeseriesPoint } from '@traks/shared';
+import type { PeriodParam, TimeseriesPoint } from '@traks/shared';
 import { api } from '@/lib/api';
 import { SiteTileStats } from './SiteTileStats';
 import { SiteFavicon } from './SiteFavicon';
@@ -15,7 +15,7 @@ export interface TileColor {
   pastel: string;
 }
 
-/** Today's hourly visitors sparkline; last point gets an anchored endpoint dot. */
+/** Visitors sparkline; last point gets an anchored endpoint dot. */
 function Sparkline({
   points,
   color,
@@ -74,6 +74,8 @@ export function SiteTile({
   site,
   color,
   stats,
+  period,
+  periodLabel,
   isStatsLoading,
   isNew,
   batchIndex,
@@ -87,15 +89,15 @@ export function SiteTile({
   };
   color: TileColor;
   stats: { visitors: number; pageviews: number; sessions: number } | undefined;
+  period: PeriodParam;
+  periodLabel: string;
   isStatsLoading: boolean;
   isNew: boolean;
   batchIndex: number;
 }): ReactElement {
-  // Today's hourly sparkline - matches the "Today" stats below it. 'today'
-  // is served live from the site's DO, so this stays cheap per tile.
   const { data: sparkData, isLoading: sparkLoading } = useQuery({
-    queryKey: ['site-analytics', site.id, 'spark', 'today'],
-    queryFn: () => api.getTimeseries(site.id, 'today'),
+    queryKey: ['site-tile-timeseries', site.id, period],
+    queryFn: () => api.getTimeseries(site.id, period),
     staleTime: 60_000,
     enabled: !site.measurementRevision,
   });
@@ -143,10 +145,9 @@ export function SiteTile({
               <Sparkline points={sparkPoints} color={color} />
             )}
 
-            {/* Stats - today */}
             <div className="mt-3.5">
               <span className="mb-2.5 block text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#9B9590]">
-                Today
+                {periodLabel}
               </span>
               <SiteTileStats stats={stats} isLoading={isStatsLoading} />
             </div>
