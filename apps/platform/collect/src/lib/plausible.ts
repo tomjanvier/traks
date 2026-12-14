@@ -32,6 +32,9 @@ export interface PlausiblePayload {
     en?: string;
     ep?: string;
     ev?: number;
+    /** Optional consent-marker + opt-in visitor token (see validation.ts). */
+    cs?: 1;
+    vid?: string;
   };
 }
 
@@ -50,6 +53,12 @@ export function parsePlausible(body: unknown): PlausiblePayload | null {
   const url = str(b.u ?? b.url, 2048);
   const domain = str(b.d ?? b.domain, 256).toLowerCase();
   if (!name || !url || !domain) return null;
+
+  // Consent marker + opt-in visitor token pass through the same validation
+  // as on the native path (regex + clip in validation.ts's schema).
+  const cs = (b.cs === 1 || b.cs === '1' || b.cs === true ? 1 : undefined) as 1 | undefined;
+  const vidRaw = str(b.vid, 64);
+  const vid = /^[A-Za-z0-9_-]{8,64}$/.test(vidRaw) ? vidRaw : undefined;
 
   let hostname = '';
   let pathname = '/';
@@ -109,7 +118,10 @@ export function parsePlausible(body: unknown): PlausiblePayload | null {
   // site by them (e.g. a tenant id), and its script repeats the pageview's
   // props on the engagement beacon, so property filters cover visit duration.
   if (name === 'pageview') {
-    return { domain, event: { t: 'pageview', p: pathname, h: hostname, r, sw, us, um, uc, ep } };
+    return {
+      domain,
+      event: { t: 'pageview', p: pathname, h: hostname, r, sw, us, um, uc, ep, cs, vid },
+    };
   }
   if (name === 'engagement') {
     // Plausible's engagement beacon carries engagement time in ms under `e`.
@@ -127,12 +139,14 @@ export function parsePlausible(body: unknown): PlausiblePayload | null {
         uc,
         ep,
         ev: Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds / 1000, 86_400) : 0,
+        cs,
+        vid,
       },
     };
   }
   return {
     domain,
-    event: { t: 'event', p: pathname, h: hostname, r, sw, us, um, uc, en: name, ep, ev },
+    event: { t: 'event', p: pathname, h: hostname, r, sw, us, um, uc, en: name, ep, ev, cs, vid },
   };
 }
 

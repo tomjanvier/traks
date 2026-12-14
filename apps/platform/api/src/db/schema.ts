@@ -334,6 +334,20 @@ export const ga4Attempts = sqliteTable('ga4_attempts', {
   claimed: integer('claimed').default(0).notNull(),
 });
 
+// ============ GA4 server-side forwarding ============
+// Measurement Protocol credentials for replaying consented events to Google
+// Analytics from the collector. The API secret is write-only: no route ever
+// returns it, only the measurement id and the enabled state.
+export const ga4Forwarding = sqliteTable('ga4_forwarding', {
+  siteId: text('site_id')
+    .primaryKey()
+    .references(() => sites.id, { onDelete: 'cascade' }),
+  measurementId: text('measurement_id').notNull(),
+  apiSecret: text('api_secret').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).default(false).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
 export const apiKeys = sqliteTable(
   'api_keys',
   {

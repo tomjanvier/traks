@@ -8,6 +8,16 @@ ships separately and is not listed here.
 
 ### Added
 
+- Tracking pixel: `GET /api/pixel.gif` records a pageview from a 1x1 image, for HTML emails and pages where scripts do not run, or as the tracker's fallback when a blocker kills fetch and sendBeacon. It serves the image even on error, honors Do-Not-Track and Global Privacy Control, filters bots server-side and reuses the same visitor hashing as the JSON endpoint. Install guides cover the pixel and its options.
+
+- First-party proxy worker (installer/proxy.mjs): a single-file Cloudflare Worker that serves the tracker script, the event endpoint and the pixel from your own subdomain, with a renamable script path, so content blockers see only first-party traffic. The install guide walks through deployment in three steps.
+
+- Optional server-side GA4 forwarding per site (Measurement Protocol). The collector replays events marked as consented to the site's GA4 property, so Google's reports keep receiving traffic even when the visitor's blocker disables gtag.js. The API secret is write-only; forwarding is off until an owner configures it, and unconsented or bot traffic is never forwarded.
+
+- Consent-gated legacy sites can measure returning visitors: after an explicit allow, the snippet stores a random first-party token in a cookie with the same lifetime as the consent, and the collector hashes it into a visitor id that is stable across days. Nothing is stored before consent, the token is random (never a fingerprint), and refusing or withdrawing removes it.
+
+- The tracker falls back to the tracking pixel when both fetch and sendBeacon fail, so a blocked collector POST still measures the pageview from the same origin.
+
 - Optional built-in consent banner for cookie measurement, with French and English copy and a privacy button to withdraw consent. The banner closes as soon as the choice is saved.
 
 - Optional comparison of Traks and Google Analytics 4 for the same site, exact hostname and date range. Each source keeps its own figures, with differences shown only on compatible data.

@@ -268,6 +268,26 @@ export const api = {
     return res.json();
   },
 
+  // GA4 server-side forwarding (Measurement Protocol). The API secret is
+  // write-only: GET never returns it.
+  async getGa4Forwarding(siteId: string): Promise<{ enabled: boolean; measurementId: string }> {
+    const res = await client.api.sites[':id']['ga4-forwarding'].$get({ param: { id: siteId } });
+    await assertOk(res);
+    return res.json().then((body: { data?: any }) => body?.data ?? body);
+  },
+
+  async updateGa4Forwarding(
+    siteId: string,
+    data: { enabled: boolean; measurementId: string; apiSecret: string }
+  ): Promise<any> {
+    const res = await client.api.sites[':id']['ga4-forwarding'].$patch({
+      param: { id: siteId },
+      json: data,
+    });
+    await assertOk(res);
+    return res.json();
+  },
+
   async setAllSitesTimezone(timezone: string, workspaceId?: string): Promise<any> {
     const res = await client.api.sites.timezone.$post({ json: { timezone, workspaceId } });
     await assertOk(res);

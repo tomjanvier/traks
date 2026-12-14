@@ -52,6 +52,19 @@ export const trackingEventSchema = z
       .optional(),
     // navigator.webdriver was set: an automated browser (see collect bots.ts).
     wd: z.literal(1).optional().catch(undefined),
+    // Consent-gated scripts (the consent banner wrapper, the pixel fallback)
+    // set this flag on every event they send AFTER the visitor opted in. The
+    // collector only forwards such events to Google Analytics, never others.
+    cs: z.literal(1).optional().catch(undefined),
+    // Random first-party visitor token from an opt-in cookie (see the consent
+    // wrapper). Its identity never leaves the collector: it is hashed like
+    // the IP-based id, but WITHOUT the daily rotation, so return-visitor
+    // metrics become possible while staying cookieless by default.
+    vid: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{8,64}$/, 'Invalid visitor token')
+      .optional()
+      .catch(undefined),
   })
   .strict();
 
@@ -162,6 +175,20 @@ export const updateSiteSchema = z.object({
   domain: domainSchema,
   timezone: timezoneSchema.optional(),
 });
+
+/**
+ * Server-side GA4 forwarding (Measurement Protocol). The API secret is write-
+ * only: the API never returns it, only the measurement id and enabled state.
+ */
+export const ga4ForwardingSchema = z
+  .object({
+    enabled: z.boolean(),
+    measurementId: z
+      .string()
+      .regex(/^G-[A-Z0-9]{4,12}$/, 'Use a GA4 measurement id, like G-ABC123DEFG'),
+    apiSecret: z.string().min(16).max(200),
+  })
+  .strict();
 
 /**
  * Public dashboard settings. Every field is optional so the share modal can

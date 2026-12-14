@@ -112,6 +112,23 @@
     return saved[0] === sid ? saved : [];
   }
 
+  // Last-resort delivery: a tracking pixel on the collector's own origin
+  // (/api/pixel.gif). Blockers that killed the fetch and the beacon - or a
+  // browser without either - still load images from an unremarkable path.
+  // Only pageviews and custom events carry over; engagement beacons have no
+  // pixel representation and are simply dropped.
+  const pixelEndpoint = new URL(scriptEl.src).origin + '/api/pixel.gif';
+  function sendPixel(payload: Record<string, unknown>): void {
+    if (payload.t === 'engagement') return;
+    const params = new URLSearchParams({ s: siteKey, p: clip(String(payload.p || '/'), 2048) });
+    if (payload.r) params.set('r', clip(String(payload.r), 2048));
+    if (payload.cs === 1) params.set('cs', '1');
+    if (payload.vid) params.set('vid', clip(String(payload.vid), 64));
+    const image = new Image();
+    image.decoding = 'async';
+    image.src = pixelEndpoint + '?' + params.toString();
+  }
+
   function sendRequest(payload: Record<string, unknown>): void {
     const tags = campaignFor(payload.sid);
     if (tags.length) {
@@ -132,6 +149,11 @@
     }).catch(function () {
       try {
         if (navigator.sendBeacon) navigator.sendBeacon(endpoint, body);
+      } catch {
+        /* fall through to the pixel */
+      }
+      try {
+        sendPixel(payload);
       } catch {
         /* nothing left to try */
       }

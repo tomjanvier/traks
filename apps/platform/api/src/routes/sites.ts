@@ -12,6 +12,7 @@ import {
   createFunnelSchema,
   createSegmentSchema,
   measurementUpdateSchema,
+  ga4ForwardingSchema,
 } from '@traks/shared';
 import { requireAuth } from '../middleware/auth';
 import {
@@ -22,6 +23,7 @@ import {
   segments,
   users,
   measurementRevisions,
+  ga4Forwarding,
 } from '../db/schema';
 import {
   siteAccessFilter,
@@ -398,6 +400,38 @@ export const sitesRoute = app
 
   // Public dashboard switches (owners only). Partial: each call flips what it
   // names and leaves the rest.
+  .get('/:id/ga4-forwarding', requireAuth, async c => {
+    const db = c.get('db')!;
+    const siteId = c.req.param('id');
+    const access = await getSiteAccess(db, c.get('userId')!, siteId, c.get('tokenWorkspaceId'));
+    if (!access) return c.json({ error: 'Not found' }, 404);
+    // The API secret never comes back - only what the settings form needs.
+    const [row] = await db
+      .select({ enabled: ga4Forwarding.enabled, measurementId: ga4Forwarding.measurementId })
+      .from(ga4Forwarding)
+      .where(eq(ga4Forwarding.siteId, siteId));
+    return c.json({
+      data: row ?? { enabled: false, measurementId: '' },
+    });
+  })
+  .patch('/:id/ga4-forwarding', requireAuth, validate('json', ga4ForwardingSchema), async c => {
+    const db = c.get('db')!;
+    const siteId = c.req.param('id');
+    const access = await getSiteAccess(db, c.get('userId')!, siteId, c.get('tokenWorkspaceId'));
+    if (!access) return c.json({ error: 'Not found' }, 404);
+    if (!roleAllows(access.role, { site: ['update'] })) {
+      return c.json({ error: 'Your workspace role does not allow this change' }, 403);
+    }
+    const { enabled, measurementId, apiSecret } = c.req.valid('json');
+    await db
+      .insert(ga4Forwarding)
+      .values({ siteId, measurementId, apiSecret, enabled, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: ga4Forwarding.siteId,
+        set: { measurementId, apiSecret, enabled, updatedAt: new Date() },
+      });
+    return c.json({ data: { enabled, measurementId } });
+  })
   .patch('/:id/sharing', requireAuth, validate('json', siteSharingSchema), async c => {
     const userId = c.get('userId')!;
     const siteId = c.req.param('id');
