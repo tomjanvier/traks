@@ -72,7 +72,7 @@ export function WorldMap({ locations, onSelect, className }: WorldMapProps): Rea
 
   return (
     <div
-      className={cn('relative overflow-hidden rounded-[14px] bg-[#F9F8F6]', className)}
+      className={cn('relative overflow-hidden rounded-[14px] bg-[#f9fafb]', className)}
       style={{ aspectRatio: `${w} / ${h}` }}
     >
       <svg
@@ -86,7 +86,7 @@ export function WorldMap({ locations, onSelect, className }: WorldMapProps): Rea
         }
       >
         {geo ? (
-          <path d={geo.path} fill="none" stroke="#CBC8D1" strokeWidth={2.3} strokeLinecap="round" />
+          <path d={geo.path} fill="none" stroke="#d0d5dd" strokeWidth={2.3} strokeLinecap="round" />
         ) : null}
         {markers.map((m, i) => (
           <g
@@ -96,18 +96,18 @@ export function WorldMap({ locations, onSelect, className }: WorldMapProps): Rea
             onMouseLeave={() => setHover(null)}
             onClick={onSelect ? () => onSelect(m.loc) : undefined}
           >
-            <circle cx={m.x} cy={m.y} r={m.r + 7} fill="#28E99F" opacity={hover === i ? 0.34 : 0.2}>
+            <circle cx={m.x} cy={m.y} r={m.r + 7} fill="#4f46e5" opacity={hover === i ? 0.34 : 0.2}>
               <title>
                 {m.loc.city || countryName(m.loc.country)} · {m.loc.visitors}
               </title>
             </circle>
-            <circle cx={m.x} cy={m.y} r={m.r} fill="#28E99F" stroke="#fff" strokeWidth={2} />
+            <circle cx={m.x} cy={m.y} r={m.r} fill="#4f46e5" stroke="#fff" strokeWidth={2} />
           </g>
         ))}
       </svg>
       {hovered && (
         <div
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+10px)] whitespace-nowrap rounded-[7px] bg-[#3D3B4F] px-2.5 py-1 text-[12px] font-semibold text-white shadow-float"
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+10px)] whitespace-nowrap rounded-[7px] bg-[#101828] px-2.5 py-1 text-[12px] font-semibold text-white shadow-float"
           style={{
             left: `${(hovered.x / w) * 100}%`,
             top: `${(hovered.y / h) * 100}%`,
@@ -118,7 +118,7 @@ export function WorldMap({ locations, onSelect, className }: WorldMapProps): Rea
         </div>
       )}
       {geo && markers.length === 0 && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-[12px] text-[#B5B0AA]">
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-[12px] text-[#98a2b3]">
           Nobody&rsquo;s here right now
         </div>
       )}

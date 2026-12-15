@@ -9,7 +9,7 @@ import { formatDuration, formatNumber } from '@/lib/utils';
 
 const Ga4Comparison = lazy(() => import('./Ga4Comparison'));
 
-const section = 'min-w-0 rounded-[20px] bg-white p-5 shadow-float sm:p-6';
+const section = 'min-w-0 rounded-xl bg-white p-5 shadow-float sm:p-6';
 const selectClass = 'min-h-10 w-full rounded-md border border-input bg-white px-3 text-sm';
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });

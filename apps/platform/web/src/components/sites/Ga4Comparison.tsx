@@ -107,7 +107,7 @@ export default function Ga4Comparison({
 
   return (
     <section
-      className="min-w-0 rounded-[20px] bg-white p-4 shadow-float sm:p-6"
+      className="min-w-0 rounded-xl bg-white p-4 shadow-float sm:p-6"
       aria-labelledby="ga4-comparison-heading"
     >
       <h2 id="ga4-comparison-heading" className="font-semibold">
@@ -223,7 +223,7 @@ export default function Ga4Comparison({
           <div className="h-52 min-w-0 overflow-hidden sm:h-64" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={result.days}>
-                <CartesianGrid vertical={false} stroke="#ede9e5" />
+                <CartesianGrid vertical={false} stroke="#f2f4f7" />
                 <XAxis
                   dataKey="date"
                   minTickGap={24}
@@ -237,7 +237,7 @@ export default function Ga4Comparison({
                   dataKey="traks"
                   name="Traks"
                   type="linear"
-                  stroke="#3d3b4f"
+                  stroke="#101828"
                   strokeWidth={2}
                   dot={{ r: 2 }}
                   isAnimationActive={false}
@@ -246,7 +246,7 @@ export default function Ga4Comparison({
                   dataKey="ga4"
                   name="GA4"
                   type="linear"
-                  stroke="#98601e"
+                  stroke="#b54708"
                   strokeWidth={2}
                   strokeDasharray="5 3"
                   dot={{ r: 2 }}

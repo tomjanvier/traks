@@ -24,10 +24,10 @@ const S = {
   strokeLinejoin: 'round',
 } as const;
 
-const MINT = '#28E99F';
-const MINT_TINT = '#CFF7E5';
-const CORAL_TINT = '#F6D5CC';
-const WARM = '#EDEBE6';
+const MINT = '#4f46e5';
+const MINT_TINT = '#e0e7ff';
+const CORAL_TINT = '#fee4e2';
+const WARM = '#f2f4f7';
 
 const ART: Record<StickerName, ReactElement> = {
   back: <path d="M30 12 18 24l12 12" fill="none" {...S} />,
@@ -35,7 +35,7 @@ const ART: Record<StickerName, ReactElement> = {
     <>
       <rect x="6" y="9" width="36" height="30" rx="9" fill={WARM} {...S} />
       <path d="m18 19-6 5 6 5M30 19l6 5-6 5" fill="none" {...S} />
-      <path d="m26.5 16-5 16" fill="none" {...S} stroke="#12A06B" />
+      <path d="m26.5 16-5 16" fill="none" {...S} stroke="#039855" />
     </>
   ),
   bookmark: (
@@ -98,7 +98,7 @@ export function Sticker({
     <svg
       viewBox="0 0 48 48"
       aria-hidden="true"
-      className={cn('shrink-0 overflow-visible text-[#3D3B4F]', className)}
+      className={cn('shrink-0 overflow-visible text-[#101828]', className)}
     >
       {ART[name]}
     </svg>

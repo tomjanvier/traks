@@ -176,15 +176,15 @@ export function AddSiteWizard({
                 transition={{ duration: 0.15 }}
               >
                 <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-mint/15">
-                  <SiteFavicon favicon={favicon} size={22} fallbackClassName="text-[#0E9F6E]" />
+                  <SiteFavicon favicon={favicon} size={22} fallbackClassName="text-[#039855]" />
                 </div>
                 <DialogTitle className="flex items-center gap-2">
                   {createdSite?.name} is ready
-                  <CheckCircle2 className="h-[18px] w-[18px] text-[#0E9F6E]" strokeWidth={2} />
+                  <CheckCircle2 className="h-[18px] w-[18px] text-[#039855]" strokeWidth={2} />
                 </DialogTitle>
                 <DialogDescription>
                   Your site was created. Analytics for{' '}
-                  <span className="font-semibold text-[#3D3B4F]">{createdSite?.domain}</span> starts
+                  <span className="font-semibold text-[#101828]">{createdSite?.domain}</span> starts
                   as soon as the snippet below is installed.
                 </DialogDescription>
               </motion.div>
@@ -204,7 +204,7 @@ export function AddSiteWizard({
                 className="space-y-5"
               >
                 <div>
-                  <label className="mb-2 block text-[13px] font-medium text-[#3D3B4F]">
+                  <label className="mb-2 block text-[13px] font-medium text-[#101828]">
                     Site Name
                   </label>
                   <Input
@@ -220,7 +220,7 @@ export function AddSiteWizard({
                   <FieldError message={touched.name ? nameError : null} />
                 </div>
                 <div>
-                  <label className="mb-2 block text-[13px] font-medium text-[#3D3B4F]">
+                  <label className="mb-2 block text-[13px] font-medium text-[#101828]">
                     Domain
                   </label>
                   <Input
@@ -238,7 +238,7 @@ export function AddSiteWizard({
                   {touched.domain && domainErr ? (
                     <FieldError message={domainErr} />
                   ) : (
-                    <p className="mt-2 text-[12px] text-[#B5B0AA]">
+                    <p className="mt-2 text-[12px] text-[#98a2b3]">
                       {domain.trim() && normalizeDomain(domain) !== domain.trim()
                         ? `Will be saved as ${normalizeDomain(domain)}`
                         : 'Just the domain (a pasted URL works too)'}
@@ -277,7 +277,7 @@ export function AddSiteWizard({
           </AnimatePresence>
         </DialogBody>
 
-        <DialogFooter className="border-t border-[#e6e5ea]/50 mx-6 px-0 pb-5 pt-4">
+        <DialogFooter className="border-t border-[#eaecf0]/50 mx-6 px-0 pb-5 pt-4">
           {step === 'details' ? (
             <>
               <Button variant="ghost" onClick={handleClose} className="rounded-xl text-[13px]">

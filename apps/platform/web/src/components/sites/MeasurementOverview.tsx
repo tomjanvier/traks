@@ -13,7 +13,7 @@ import { formatDuration, formatNumber } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { MeasurementInstall, MeasurementSettings, modeName } from './Measurement';
 
-const card = 'min-w-0 rounded-[20px] bg-white p-5 shadow-float sm:p-6';
+const card = 'min-w-0 rounded-xl bg-white p-5 shadow-float sm:p-6';
 
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
 const categoryLabels: Record<string, string> = {
