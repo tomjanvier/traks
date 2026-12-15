@@ -101,26 +101,26 @@ export function CreateTokenModal({
           <DialogBody>
             <div className="space-y-4">
               <label className="block">
-                <span className="mb-1.5 block text-[12px] font-semibold text-[#6E6C7C]">Name</span>
+                <span className="mb-1.5 block text-[12px] font-semibold text-[#475467]">Name</span>
                 <Input
                   autoFocus
                   placeholder={defaultName || 'e.g. Claude Code'}
                   value={name}
                   maxLength={100}
                   onChange={e => setName(e.target.value)}
-                  className="h-10 bg-[#F2F1ED] px-4 text-[13px] focus:shadow-[inset_0_0_0_1.5px_var(--ring)]"
+                  className="h-10 bg-[#f2f4f7] px-4 text-[13px] focus:shadow-[inset_0_0_0_1.5px_var(--ring)]"
                 />
               </label>
               <div>
-                <span className="mb-1.5 block text-[12px] font-semibold text-[#6E6C7C]">Scope</span>
+                <span className="mb-1.5 block text-[12px] font-semibold text-[#475467]">Scope</span>
                 <ScopeToggle value={scope} onChange={setScope} />
-                <p className="mt-2 text-[12px] leading-relaxed text-[#9B9590]">
+                <p className="mt-2 text-[12px] leading-relaxed text-[#667085]">
                   Manage can create and edit goals and funnels. Read-only sees stats.
                   {hint && <> {hint}</>}
                 </p>
               </div>
               {create.error && (
-                <p className="text-[12px] text-[#e07a5f]">{(create.error as Error).message}</p>
+                <p className="text-[12px] text-[#e5484d]">{(create.error as Error).message}</p>
               )}
             </div>
           </DialogBody>
@@ -160,15 +160,15 @@ export function ScopeToggle({
       aria-pressed={value === s}
       className={`rounded-full px-3 py-[5px] text-[12px] transition-colors cursor-pointer ${
         value === s
-          ? 'bg-white font-semibold text-[#3D3B4F] shadow-[inset_0_0_0_1px_#E6E4DE]'
-          : 'text-[#6E6C7C] hover:text-[#3D3B4F]'
+          ? 'bg-white font-semibold text-[#101828] shadow-[inset_0_0_0_1px_#eaecf0]'
+          : 'text-[#475467] hover:text-[#101828]'
       }`}
     >
       {label}
     </button>
   );
   return (
-    <div className="inline-flex rounded-full bg-[#F2F1ED] p-[3px]">
+    <div className="inline-flex rounded-full bg-[#f2f4f7] p-[3px]">
       {seg('manage', 'Manage')}
       {seg('read', 'Read-only')}
     </div>
@@ -181,12 +181,12 @@ export function ScopeToggle({
  */
 export function ScopePill({ scope }: { scope: TokenScope }): ReactElement {
   return scope === 'manage' ? (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-[6px] bg-[#28E99F]/20 px-1.5 py-0.5 text-[11px] font-medium text-[#3D3B4F]">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-[6px] bg-[#4f46e5]/20 px-1.5 py-0.5 text-[11px] font-medium text-[#101828]">
       <PenLine className="h-3 w-3" strokeWidth={2} aria-hidden />
       Manage
     </span>
   ) : (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-[6px] bg-[#F2F1ED] px-1.5 py-0.5 text-[11px] font-medium text-[#6E6C7C]">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-[6px] bg-[#f2f4f7] px-1.5 py-0.5 text-[11px] font-medium text-[#475467]">
       <Eye className="h-3 w-3" strokeWidth={2} aria-hidden />
       Read-only
     </span>

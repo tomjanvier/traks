@@ -13,7 +13,7 @@ export function TypeChip({
     <span
       className={cn(
         'inline-flex h-[18px] items-center rounded-full px-[7px] text-[10.5px] font-medium',
-        type === 'event' ? 'bg-[#eceff9] text-[#4c5b8f]' : 'bg-[#f0f0e0] text-[#6c6f3f]',
+        type === 'event' ? 'bg-[#eff8ff] text-[#3538cd]' : 'bg-[#fffcf0] text-[#b54708]',
         className
       )}
     >

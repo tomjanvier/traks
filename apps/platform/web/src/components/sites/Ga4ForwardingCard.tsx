@@ -61,7 +61,7 @@ export function Ga4ForwardingCard({ siteId }: { siteId: string }): ReactElement 
   });
 
   return (
-    <section className="rounded-[20px] bg-white p-5 shadow-float sm:p-6">
+    <section className="rounded-xl bg-white p-5 shadow-float sm:p-6">
       <h3 className="font-semibold">Google Analytics server-side</h3>
       <p className="mt-1 text-sm text-muted-foreground">
         Replay consented visits to GA4 from the collector, even when a visitor&rsquo;s blocker

@@ -23,18 +23,18 @@ export const Route = createFileRoute('/portal/settings')({
   component: SettingsPage,
 });
 
-const CARD = 'rounded-[20px] bg-white p-5 shadow-float sm:p-6';
+const CARD = 'rounded-xl bg-white p-5 shadow-float sm:p-6';
 
 /** Section icon tiles: brand ink + mint for settings, coral for delete / leave. */
 const TONE = {
   // Brand: the logo's ink on a light wash of its mint.
-  brand: 'bg-[#28E99F]/20 text-[#3D3B4F]',
-  coral: 'bg-[#fbe9e3] text-[#c9694f]',
+  brand: 'bg-[#4f46e5]/20 text-[#101828]',
+  coral: 'bg-[#fef3f2] text-[#b42318]',
 } as const;
 
 /** Ink primary that reads as "nothing to do" when disabled, not faded mint. */
 const PRIMARY =
-  'shrink-0 bg-[#3D3B4F] px-5 text-[13px] font-semibold text-white shadow-none hover:bg-[#2C2B3B] disabled:bg-[#F2F1ED] disabled:text-[#B5B0AA] disabled:opacity-100';
+  'shrink-0 bg-[#101828] px-5 text-[13px] font-semibold text-white shadow-none hover:bg-[#344054] disabled:bg-[#f2f4f7] disabled:text-[#98a2b3] disabled:opacity-100';
 
 interface SiteRow {
   id: string;
@@ -104,8 +104,8 @@ function SectionCard({
             {icon}
           </span>
           <div className="min-w-0">
-            <h2 className="text-[14.5px] font-semibold text-[#3D3B4F]">{title}</h2>
-            <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#9B9590]">{sub}</p>
+            <h2 className="text-[14.5px] font-semibold text-[#101828]">{title}</h2>
+            <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#667085]">{sub}</p>
           </div>
         </div>
         {aside}
@@ -130,33 +130,33 @@ function PageHeader(): ReactElement {
 
   return (
     <div className="mb-6">
-      <h1 className="text-[26px] font-bold text-[#3D3B4F] tracking-[-0.02em]">Settings</h1>
+      <h1 className="text-[26px] font-bold text-[#101828] tracking-[-0.02em]">Settings</h1>
       {current ? (
         <>
-          <p className="mt-1 text-[14px] text-[#9B9590]">
-            For the <span className="font-semibold text-[#3D3B4F]">{current.name}</span> workspace
+          <p className="mt-1 text-[14px] text-[#667085]">
+            For the <span className="font-semibold text-[#101828]">{current.name}</span> workspace
             {' · '}
             {current.siteCount} {current.siteCount === 1 ? 'site' : 'sites'}
             {memberCount !== undefined &&
               ` · ${memberCount} ${memberCount === 1 ? 'member' : 'members'}`}
           </p>
           {/* Said in words, not just a pill: what the role lets you do here. */}
-          <p className="mt-2 text-[13.5px] text-[#6E6C7C]">
+          <p className="mt-2 text-[13.5px] text-[#475467]">
             {current.role === 'owner' ? (
               <>
-                You are an <span className="font-semibold text-[#3D3B4F]">owner</span> of this
+                You are an <span className="font-semibold text-[#101828]">owner</span> of this
                 workspace, so you can rename it, set its timezone and delete it.
               </>
             ) : (
               <>
-                You are a <span className="font-semibold text-[#3D3B4F]">member</span> of this
+                You are a <span className="font-semibold text-[#101828]">member</span> of this
                 workspace. You can view its dashboards; only an owner can change these settings.
               </>
             )}
           </p>
         </>
       ) : (
-        <p className="mt-1 text-[14px] text-[#9B9590]">Workspace preferences.</p>
+        <p className="mt-1 text-[14px] text-[#667085]">Workspace preferences.</p>
       )}
     </div>
   );
@@ -240,14 +240,14 @@ function WorkspaceSection(): ReactElement | null {
               type="button"
               variant="ghost"
               onClick={() => setName(current.name)}
-              className="text-[13px] text-[#6E6C7C]"
+              className="text-[13px] text-[#475467]"
             >
               Cancel
             </Button>
           )}
         </div>
       </form>
-      {error && <p className="text-[12px] text-[#e07a5f]">{error}</p>}
+      {error && <p className="text-[12px] text-[#e5484d]">{error}</p>}
     </SectionCard>
   );
 }
@@ -335,10 +335,10 @@ function TimezoneSection({
   if (!current) return null;
 
   const clockChip = clock && (
-    <div className="flex items-center gap-2 rounded-full bg-[#F2F1ED] px-3 py-1.5">
-      <Clock className="h-3.5 w-3.5 text-[#9B9590]" />
-      <span className="text-[13px] font-semibold tabular-nums text-[#3D3B4F]">{clock.time}</span>
-      <span className="text-[11.5px] text-[#9B9590]">{clock.day}</span>
+    <div className="flex items-center gap-2 rounded-full bg-[#f2f4f7] px-3 py-1.5">
+      <Clock className="h-3.5 w-3.5 text-[#667085]" />
+      <span className="text-[13px] font-semibold tabular-nums text-[#101828]">{clock.time}</span>
+      <span className="text-[11.5px] text-[#667085]">{clock.day}</span>
     </div>
   );
 
@@ -350,15 +350,15 @@ function TimezoneSection({
         return (
           <li
             key={s.id}
-            className="flex min-w-0 items-center justify-between gap-3 rounded-[10px] bg-[#F9F8F6] px-3 py-2"
+            className="flex min-w-0 items-center justify-between gap-3 rounded-[10px] bg-[#f9fafb] px-3 py-2"
           >
             <span className="flex min-w-0 items-center gap-2">
-              <SiteFavicon favicon={s.favicon} size={16} fallbackClassName="text-[#9B9590]" />
-              <span className="truncate text-[12.5px] text-[#3D3B4F]">{s.domain || s.name}</span>
+              <SiteFavicon favicon={s.favicon} size={16} fallbackClassName="text-[#667085]" />
+              <span className="truncate text-[12.5px] text-[#101828]">{s.domain || s.name}</span>
             </span>
             <span
               title={zone}
-              className={`min-w-0 truncate text-[12px] ${willChange ? 'font-medium text-[#c9694f]' : 'text-[#9B9590]'}`}
+              className={`min-w-0 truncate text-[12px] ${willChange ? 'font-medium text-[#b42318]' : 'text-[#667085]'}`}
             >
               {zone}
               {willChange && ' · will change'}
@@ -420,21 +420,21 @@ function TimezoneSection({
         </Button>
       </div>
       {sitesLoaded && sites.length === 0 && (
-        <p className="text-[12px] text-[#9B9590]">Add a site first - the zone applies per site.</p>
+        <p className="text-[12px] text-[#667085]">Add a site first - the zone applies per site.</p>
       )}
       {siteList}
       {uniformZone === null && sites.length > 0 && (
-        <p className="text-[12px] text-[#c9694f]">
+        <p className="text-[12px] text-[#b42318]">
           Your sites use different timezones ({distinctZones.join(', ')}). Applying puts them all on
           one.
         </p>
       )}
       {applyError && (
-        <p className="text-[12px] text-[#e07a5f]">
+        <p className="text-[12px] text-[#e5484d]">
           {applyError}. Nothing was changed. Check your connection and try again.
         </p>
       )}
-      <p className="max-w-[520px] text-[11.5px] leading-relaxed text-[#9B9590]">
+      <p className="max-w-[520px] text-[11.5px] leading-relaxed text-[#667085]">
         Takes effect on new data within a minute. Already-collected events keep their original
         bucketing, so past days may look shifted until new data accumulates.
       </p>
@@ -518,7 +518,7 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
               size="sm"
               onClick={() => setConfirmOpen(true)}
               disabled={remove.isPending}
-              className="shrink-0 text-[12px] text-[#e07a5f] shadow-[inset_0_0_0_1px_#f1c9bd] hover:text-[#c9694f] hover:shadow-[inset_0_0_0_1px_#e8a996]"
+              className="shrink-0 text-[12px] text-[#e5484d] shadow-[inset_0_0_0_1px_#fee4e2] hover:text-[#b42318] hover:shadow-[inset_0_0_0_1px_#fda29b]"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Delete workspace
@@ -529,7 +529,7 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
               size="sm"
               onClick={() => setLeaveOpen(true)}
               disabled={leave.isPending}
-              className="shrink-0 text-[12px] text-[#e07a5f] shadow-[inset_0_0_0_1px_#f1c9bd] hover:text-[#c9694f] hover:shadow-[inset_0_0_0_1px_#e8a996]"
+              className="shrink-0 text-[12px] text-[#e5484d] shadow-[inset_0_0_0_1px_#fee4e2] hover:text-[#b42318] hover:shadow-[inset_0_0_0_1px_#fda29b]"
             >
               <LogOut className="h-3.5 w-3.5" />
               Leave workspace
@@ -537,14 +537,14 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
           )
         }
       >
-        {error && <p className="text-[12px] text-[#e07a5f]">{error}</p>}
+        {error && <p className="text-[12px] text-[#e5484d]">{error}</p>}
       </SectionCard>
 
       <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}>
         <DialogContent onClose={() => setLeaveOpen(false)} className="max-w-md">
           <DialogHeader>
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#e07a5f]/10">
-              <LogOut className="h-5 w-5 text-[#e07a5f]" strokeWidth={1.7} />
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#e5484d]/10">
+              <LogOut className="h-5 w-5 text-[#e5484d]" strokeWidth={1.7} />
             </div>
             <DialogTitle>Leave {current.name}?</DialogTitle>
             <DialogDescription>
@@ -553,7 +553,7 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
                 : 'You immediately lose access to its sites and dashboards. Your other workspaces are unaffected, and you can only return if an owner invites you again.'}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mx-6 border-t border-[#e6e5ea]/50 px-0 pb-5 pt-4">
+          <DialogFooter className="mx-6 border-t border-[#eaecf0]/50 px-0 pb-5 pt-4">
             <Button
               variant="ghost"
               onClick={() => setLeaveOpen(false)}
@@ -564,7 +564,7 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
             <Button
               onClick={() => leave.mutate()}
               isLoading={leave.isPending}
-              className="bg-coral hover:bg-[#d06a4f] text-white shadow-none text-[13px] px-5 cursor-pointer"
+              className="bg-coral hover:bg-[#b42318] text-white shadow-none text-[13px] px-5 cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
               Leave workspace
@@ -576,8 +576,8 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent onClose={() => setConfirmOpen(false)} className="max-w-md">
           <DialogHeader>
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#e07a5f]/10">
-              <Trash2 className="h-5 w-5 text-[#e07a5f]" strokeWidth={1.7} />
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#e5484d]/10">
+              <Trash2 className="h-5 w-5 text-[#e5484d]" strokeWidth={1.7} />
             </div>
             <DialogTitle>
               {deleteBlocked ? `${current.name} can’t be deleted yet` : `Delete ${current.name}?`}
@@ -592,7 +592,7 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
                   : 'Its members lose access and any pending invites stop working. The workspace is empty, so no sites or analytics data are affected.'}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mx-6 border-t border-[#e6e5ea]/50 px-0 pb-5 pt-4">
+          <DialogFooter className="mx-6 border-t border-[#eaecf0]/50 px-0 pb-5 pt-4">
             {deleteBlocked ? (
               <Button onClick={() => setConfirmOpen(false)} className="text-[13px] px-5">
                 Got it
@@ -609,7 +609,7 @@ function DangerSection({ isLastWorkspace }: { isLastWorkspace: boolean }): React
                 <Button
                   onClick={() => remove.mutate()}
                   isLoading={remove.isPending}
-                  className="bg-coral hover:bg-[#d06a4f] text-white shadow-none text-[13px] px-5 cursor-pointer"
+                  className="bg-coral hover:bg-[#b42318] text-white shadow-none text-[13px] px-5 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Delete workspace

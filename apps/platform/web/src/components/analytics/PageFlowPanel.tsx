@@ -84,14 +84,14 @@ function FlowSide({
     <div className="flex min-w-0 flex-col gap-1">
       <span
         className={cn(
-          'px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-[#B5B0AA]',
+          'px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-[#98a2b3]',
           towardRight && 'md:text-right'
         )}
       >
         {label}
       </span>
       {side.isError ? (
-        <p className="flex items-center gap-1.5 px-2.5 py-3 text-[12.5px] text-[#e07a5f]">
+        <p className="flex items-center gap-1.5 px-2.5 py-3 text-[12.5px] text-[#e5484d]">
           <AlertCircle className="h-3.5 w-3.5" strokeWidth={1.7} />
           Couldn&rsquo;t load
         </p>
@@ -108,7 +108,7 @@ function FlowSide({
         ))
       ) : side.rows.length === 0 ? (
         <p
-          className={cn('px-2.5 py-3 text-[12.5px] text-[#9B9590]', towardRight && 'md:text-right')}
+          className={cn('px-2.5 py-3 text-[12.5px] text-[#667085]', towardRight && 'md:text-right')}
         >
           {emptyText}
         </p>
@@ -127,8 +127,8 @@ function FlowSide({
             onBlur={() => onHover(null)}
             title={`Follow to ${row.name}`}
             className={cn(
-              'relative flex h-[30px] w-full items-center justify-between gap-3 rounded-md px-2.5 text-left transition-colors hover:bg-[#E6E4DE] cursor-pointer',
-              hot === row.name && 'bg-[#F2F1ED]',
+              'relative flex h-[30px] w-full items-center justify-between gap-3 rounded-md px-2.5 text-left transition-colors hover:bg-[#eaecf0] cursor-pointer',
+              hot === row.name && 'bg-[#f2f4f7]',
               towardRight && 'md:flex-row-reverse md:text-right'
             )}
           >
@@ -137,14 +137,14 @@ function FlowSide({
               className="absolute inset-y-0 left-0 rounded-md bg-muted md:hidden"
               style={{ width: `${(row.sessions / max) * 100}%` }}
             />
-            <span className="relative z-10 min-w-0 truncate text-[13px] text-[#3D3B4F]">
+            <span className="relative z-10 min-w-0 truncate text-[13px] text-[#101828]">
               {row.name}
             </span>
             <span className="relative z-10 flex shrink-0 items-baseline gap-2 tabular-nums">
-              <span className="text-[13px] font-medium text-[#3D3B4F]">
+              <span className="text-[13px] font-medium text-[#101828]">
                 {formatNumber(row.sessions)}
               </span>
-              <span className="w-8 text-right text-[12px] text-[#9B9590]">
+              <span className="w-8 text-right text-[12px] text-[#667085]">
                 {share(row.sessions, total)}
               </span>
             </span>
@@ -161,7 +161,7 @@ function FlowSide({
 function PageCard({ page, totals }: { page: string; totals?: PathTotals }): ReactElement {
   const continued = totals ? Math.max(0, totals.visits - totals.exited) : 0;
   return (
-    <div className="flex min-w-0 flex-col gap-2.5 rounded-[16px] bg-[#3D3B4F] p-4 text-white">
+    <div className="flex min-w-0 flex-col gap-2.5 rounded-[16px] bg-[#101828] p-4 text-white">
       <span className="truncate text-[13.5px] font-semibold" title={page}>
         {page}
       </span>
@@ -171,31 +171,31 @@ function PageCard({ page, totals }: { page: string; totals?: PathTotals }): Reac
             <span className="text-[24px] font-bold leading-none tabular-nums">
               {formatNumber(totals.visits)}
             </span>
-            <span className="text-[11.5px] text-[#D8D5CD]">visits</span>
+            <span className="text-[11.5px] text-[#e4e7ec]">visits</span>
           </span>
           {totals.visits > 0 && (
             <span className="flex h-1.5 overflow-hidden rounded-full bg-white/15" aria-hidden>
               <span
-                className="h-full bg-[#28E99F]"
+                className="h-full bg-[#4f46e5]"
                 style={{ width: `${(continued / totals.visits) * 100}%` }}
               />
               <span
-                className="h-full bg-[#e07a5f]"
+                className="h-full bg-[#e5484d]"
                 style={{ width: `${(totals.exited / totals.visits) * 100}%` }}
               />
             </span>
           )}
-          <span className="flex flex-col gap-1 text-[12px] tabular-nums text-[#D8D5CD]">
+          <span className="flex flex-col gap-1 text-[12px] tabular-nums text-[#e4e7ec]">
             <span className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#28E99F]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#4f46e5]" />
                 Continued
               </span>
               <span className="font-semibold text-white">{share(continued, totals.visits)}</span>
             </span>
             <span className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#e07a5f]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#e5484d]" />
                 Left the site
               </span>
               <span className="font-semibold text-white">
@@ -320,20 +320,20 @@ export function PageFlowPanel({
   }, [measure, page]);
 
   return (
-    <div className={cn('rounded-[20px] bg-white p-5 shadow-float sm:p-6', className)}>
+    <div className={cn('rounded-xl bg-white p-5 shadow-float sm:p-6', className)}>
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2.5">
-        <h3 className="text-[15px] font-bold tracking-[-0.01em] text-[#3D3B4F]">Page flow</h3>
+        <h3 className="text-[15px] font-bold tracking-[-0.01em] text-[#101828]">Page flow</h3>
         {options.length > 0 && (
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex max-w-full items-center gap-1.5 rounded-full border border-[#E6E4DE] py-1 pl-3 pr-2 text-[13px] font-semibold text-[#3D3B4F] hover:bg-[#F2F1ED] transition-colors cursor-pointer sm:max-w-[20rem]">
+            <DropdownMenuTrigger className="flex max-w-full items-center gap-1.5 rounded-full border border-[#eaecf0] py-1 pl-3 pr-2 text-[13px] font-semibold text-[#101828] hover:bg-[#f2f4f7] transition-colors cursor-pointer sm:max-w-[20rem]">
               <span className="truncate">{page ?? 'Pick a page'}</span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#9B9590]" />
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#667085]" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
               className="max-h-80 w-72 max-w-[calc(100vw-3rem)] overflow-y-auto border-0 p-1.5 shadow-float-lg"
             >
-              <p className="px-2.5 pb-1 pt-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#B5B0AA]">
+              <p className="px-2.5 pb-1 pt-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#98a2b3]">
                 Show flow for
               </p>
               {options.map(p => (
@@ -341,12 +341,12 @@ export function PageFlowPanel({
                   key={p}
                   onClick={() => pick(p)}
                   className={cn(
-                    'gap-2 rounded-[10px] px-2.5 py-2 hover:bg-[#F2F1ED] focus:bg-[#F2F1ED]',
-                    p === page && 'bg-[#F2F1ED]'
+                    'gap-2 rounded-[10px] px-2.5 py-2 hover:bg-[#f2f4f7] focus:bg-[#f2f4f7]',
+                    p === page && 'bg-[#f2f4f7]'
                   )}
                 >
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-[#3D3B4F]">{p}</span>
-                  {p === page && <Check className="h-3.5 w-3.5 shrink-0 text-[#3D3B4F]" />}
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-[#101828]">{p}</span>
+                  {p === page && <Check className="h-3.5 w-3.5 shrink-0 text-[#101828]" />}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -356,7 +356,7 @@ export function PageFlowPanel({
           <nav aria-label="Pages followed" className="flex min-w-0 flex-wrap items-center gap-1">
             <button
               onClick={() => jumpBack(trail.length - 1)}
-              className="flex items-center gap-1 rounded-full bg-[#F2F1ED] px-2.5 py-1 text-[12px] font-medium text-[#3D3B4F] hover:bg-[#E6E4DE] transition-colors cursor-pointer"
+              className="flex items-center gap-1 rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[12px] font-medium text-[#101828] hover:bg-[#eaecf0] transition-colors cursor-pointer"
             >
               <ArrowLeft className="h-3 w-3" strokeWidth={2} />
               Back
@@ -366,14 +366,14 @@ export function PageFlowPanel({
                 <button
                   onClick={() => jumpBack(i)}
                   title={`Back to ${p}`}
-                  className="max-w-[10rem] truncate rounded-md px-1.5 py-0.5 text-[12px] text-[#9B9590] hover:bg-[#F2F1ED] hover:text-[#3D3B4F] transition-colors cursor-pointer"
+                  className="max-w-[10rem] truncate rounded-md px-1.5 py-0.5 text-[12px] text-[#667085] hover:bg-[#f2f4f7] hover:text-[#101828] transition-colors cursor-pointer"
                 >
                   {p}
                 </button>
-                <span className="text-[11px] text-[#B5B0AA]">›</span>
+                <span className="text-[11px] text-[#98a2b3]">›</span>
               </span>
             ))}
-            <span className="max-w-[10rem] truncate px-1.5 text-[12px] font-semibold text-[#3D3B4F]">
+            <span className="max-w-[10rem] truncate px-1.5 text-[12px] font-semibold text-[#101828]">
               {page}
             </span>
           </nav>
@@ -381,7 +381,7 @@ export function PageFlowPanel({
       </div>
 
       {page === null ? (
-        <p className="py-10 text-center text-[13px] text-[#9B9590]">
+        <p className="py-10 text-center text-[13px] text-[#667085]">
           No pageviews in this period yet
         </p>
       ) : (
