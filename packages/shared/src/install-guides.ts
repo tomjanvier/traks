@@ -50,11 +50,19 @@ export function guideWithSnippet(
   collectUrl: string
 ): InstallGuide {
   const snippet = trackerSnippet(siteKey, collectUrl);
+  let collectHost = collectUrl;
+  try {
+    collectHost = new URL(collectUrl).host;
+  } catch {
+    /* keep the raw value */
+  }
   const sub = (text: string): string =>
     text
       .replaceAll(SNIPPET_TOKEN, snippet)
       .replaceAll('TRAKS_SRC', `${collectUrl}/t.js`)
-      .replaceAll('TRAKS_KEY', siteKey);
+      .replaceAll('TRAKS_KEY', siteKey)
+      .replaceAll('TRAKS_COLLECT', collectUrl)
+      .replaceAll('TRAKS_COLLECT_HOST', collectHost);
   return {
     ...guide,
     steps: guide.steps.map(s =>
@@ -269,6 +277,79 @@ export const INSTALL_GUIDES: InstallGuide[] = [
       {
         title: 'Save and verify',
         body: 'Save the file, open your storefront, and check the dashboard for your visit.',
+      },
+    ],
+  },
+  {
+    slug: 'proxy',
+    name: 'Proxy (anti-blockers)',
+    blurb:
+      'Serve the script and events from your own domain so blockers see only first-party traffic.',
+    steps: [
+      {
+        title: 'Deploy the one-file proxy worker',
+        body: 'This is the approach popularized by Plausible: a tiny proxy on YOUR subdomain (analytics.yourdomain.com) forwards the script and the events to the collector. Blockers match known analytics hosts and paths; they cannot match your domain, and the script path is renamed to whatever you choose.',
+        code: {
+          lang: 'toml',
+          filename: 'wrangler.toml',
+          code: `name = "traks-proxy"
+main = "proxy.mjs"
+compatibility_date = "2026-01-01"
+
+[vars]
+# The collector origin shown in your snippet (https://... only):
+TARGET = "TRAKS_COLLECT"
+# Any path you like - this is what your pages load:
+SCRIPT_PATH = "/js/script.js"`,
+        },
+      },
+      {
+        title: 'Copy the proxy code',
+        body: 'Grab proxy.mjs from the installer directory of the repository (installer/proxy.mjs), then deploy: npx wrangler deploy. Finally point a DNS record for the subdomain at the worker.',
+        code: {
+          lang: 'bash',
+          filename: 'terminal',
+          code: `npm i -g wrangler   # if needed
+npx wrangler deploy # in the folder with both files`,
+        },
+      },
+      {
+        title: 'Load the tracker from your domain',
+        body: 'In the snippet, replace the script source with your subdomain and the renamed path. The tracker picks the event endpoint from the same origin, so no other change is needed.',
+        code: {
+          lang: 'html',
+          filename: 'index.html',
+          code: `<script>window.traks=window.traks||function(){(window.traks.q=window.traks.q||[]).push(arguments)}</script>
+<script defer data-site="TRAKS_KEY" src="https://analytics.yourdomain.com/js/script.js"></script>`,
+        },
+      },
+      {
+        title: 'Verify',
+        body: 'Open your site with a blocker enabled: the script loads from your domain, the pageview arrives, and the blocker never matched anything.',
+      },
+    ],
+  },
+  {
+    slug: 'pixel',
+    name: 'Pixel (no JavaScript)',
+    blurb: 'A 1x1 image for HTML emails and places scripts cannot run.',
+    steps: [
+      {
+        title: 'Add the pixel image',
+        body: 'The pixel records a pageview when the image loads - in emails, static pages, or anywhere scripts are blocked or disabled. It is cookieless and respects Do-Not-Track, exactly like the script.',
+        code: {
+          lang: 'html',
+          filename: 'email or page',
+          code: `<img src="https://TRAKS_COLLECT_HOST/api/pixel.gif?s=TRAKS_KEY&p=/email-newsletter" width="1" height="1" alt="" style="position:absolute" />`,
+        },
+      },
+      {
+        title: 'Options',
+        body: 'p is the path shown in the dashboard (use one per campaign, like /email-march). r adds a referrer. Behind the proxy from the anti-blockers guide, the URL becomes your own domain with any filename you like.',
+      },
+      {
+        title: 'Consent',
+        body: 'On consent-gated sites, load the pixel only after the visitor allows measurement - for example in the consent callback. Never embed it where consent has not been asked.',
       },
     ],
   },

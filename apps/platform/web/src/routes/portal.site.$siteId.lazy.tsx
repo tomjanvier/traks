@@ -100,6 +100,7 @@ import { useCollectUrl } from '@/lib/config';
 import { MeasurementOverview, type MeasurementSite } from '@/components/sites/MeasurementOverview';
 import { MeasurementSettings } from '@/components/sites/Measurement';
 import { ShareDialog } from '@/components/sites/ShareDialog';
+import { Ga4ForwardingCard } from '@/components/sites/Ga4ForwardingCard';
 
 const Ga4Panel = lazy(() => import('@/components/sites/Ga4Panel'));
 
@@ -1162,13 +1163,16 @@ function SignedInDashboard({
             Measurement settings
           </Button>
           {showSettings && (
-            <div className="mt-3 max-w-2xl rounded-[20px] bg-white p-5 shadow-float">
-              <MeasurementSettings
-                siteId={siteId}
-                domain={site.domain}
-                revision={0}
-                config={null}
-              />
+            <div className="mt-3 grid max-w-2xl gap-3">
+              <div className="rounded-[20px] bg-white p-5 shadow-float">
+                <MeasurementSettings
+                  siteId={siteId}
+                  domain={site.domain}
+                  revision={0}
+                  config={null}
+                />
+              </div>
+              <Ga4ForwardingCard siteId={siteId} />
             </div>
           )}
         </section>

@@ -232,6 +232,13 @@
       "when": 1797092323137,
       "tag": "0032_ga4_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797268294324,
+      "tag": "0033_ga4_forwarding",
+      "breakpoints": true
     }
   ]
 }
