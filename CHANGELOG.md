@@ -8,6 +8,8 @@ ships separately and is not listed here.
 
 ### Added
 
+- A quiet explainer between the chart and the breakdowns. When a period measures no audience, it says so plainly, names the common causes (consent, browser protections) and points to the Bots panel when the collector did record automated traffic; a details section documents how visitors, sessions and pageviews are estimated. The visitors tile is labeled "Estimated visitors" to match.
+
 - Tracking pixel: `GET /api/pixel.gif` records a pageview from a 1x1 image, for HTML emails and pages where scripts do not run, or as the tracker's fallback when a blocker kills fetch and sendBeacon. It serves the image even on error, honors Do-Not-Track and Global Privacy Control, filters bots server-side and reuses the same visitor hashing as the JSON endpoint. Install guides cover the pixel and its options.
 
 - First-party proxy worker (installer/proxy.mjs): a single-file Cloudflare Worker that serves the tracker script, the event endpoint and the pixel from your own subdomain, with a renamable script path, so content blockers see only first-party traffic. The install guide walks through deployment in three steps.
