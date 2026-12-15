@@ -100,6 +100,7 @@ import { useCollectUrl } from '@/lib/config';
 import { MeasurementOverview, type MeasurementSite } from '@/components/sites/MeasurementOverview';
 import { MeasurementSettings } from '@/components/sites/Measurement';
 import { ShareDialog } from '@/components/sites/ShareDialog';
+import { CollectionSummary } from '@/components/analytics/CollectionSummary';
 import { Ga4ForwardingCard } from '@/components/sites/Ga4ForwardingCard';
 
 const Ga4Panel = lazy(() => import('@/components/sites/Ga4Panel'));
@@ -700,7 +701,7 @@ function ChartCard({
       ) : (
         <div className={METRIC_GRID}>
           <MetricTile
-            label="Unique Visitors"
+            label="Estimated Visitors"
             shortLabel="Visitors"
             value={formatNumber(stats.visitors)}
             change={stats.visitorsChange}
@@ -749,7 +750,7 @@ function ChartCard({
         <div className="mb-3.5 flex items-baseline justify-between">
           <h3 className="text-[15px] font-bold tracking-[-0.01em] text-[#101828]">
             {metric === 'visitors'
-              ? 'Unique Visitors'
+              ? 'Estimated Visitors'
               : metric === 'pageviews'
                 ? 'Total Pageviews'
                 : 'Visits'}
@@ -1671,15 +1672,27 @@ export function SiteDashboard({
       belowFoldVisible && sharesEvents
     )
   );
+  // The quiet explainer under the chart: only on the owner's own, unfiltered
+  // view, and only once the numbers are real (never mid-switch skeletons).
+  const mainStats = (mainQ.data as { data?: MainStats } | undefined)?.data;
+  const showCollectionSummary =
+    !shared && !archive && !hasFilters && !switching && !mainQ.isError && !!mainStats;
+  const emptyAudience = showCollectionSummary && mainStats?.pageviews === 0;
+
   // One query per Bots tab, like the other tabbed panels, so a tab switch
   // never shows another tab's rows as placeholder. 'All' keeps the old key.
   const botsTileOpts = (group: BotGroup | null): Parameters<typeof useQuery>[0] =>
     tileOpts(
       group ? ['bots', group] : ['bots'],
       () => statsApi.getBots(siteId, period, filters, group ?? undefined),
-      belowFoldVisible && !shared && botTab === (group ?? 'all')
+      (belowFoldVisible && botTab === (group ?? 'all')) || (group === null && emptyAudience)
     );
   const botsAllQ = useQuery(botsTileOpts(null));
+  const filteredTraffic = (botsAllQ.data as { data?: { pageviews: number }[] } | undefined)?.data;
+  const sawFilteredTraffic =
+    !botsAllQ.isError &&
+    !botsAllQ.isPlaceholderData &&
+    filteredTraffic?.some(row => row.pageviews > 0) === true;
   const botsSearchQ = useQuery(botsTileOpts('search'));
   const botsAiQ = useQuery(botsTileOpts('ai'));
   const botsSocialQ = useQuery(botsTileOpts('social'));
@@ -2080,6 +2093,14 @@ export function SiteDashboard({
             onMetricChange={setChartMetric}
             period={period}
           />
+
+          {showCollectionSummary && (
+            <CollectionSummary
+              empty={emptyAudience}
+              sawFilteredTraffic={sawFilteredTraffic}
+              onShowInstallation={() => setInstallOpen(true)}
+            />
+          )}
 
           {/* Pages + Sources */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
