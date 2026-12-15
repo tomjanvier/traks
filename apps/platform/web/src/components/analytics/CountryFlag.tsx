@@ -40,7 +40,7 @@ export function CountryFlag({ code }: { code?: string | null }): ReactElement {
       loading="lazy"
       draggable={false}
       onError={() => setFailedCode(cc)}
-      className="h-3.5 w-[18px] rounded-[2px] object-cover shadow-[0_0_0_1px_rgba(61,59,79,0.08)]"
+      className="h-3.5 w-[18px] rounded-[2px] object-cover shadow-[0_0_0_1px_rgba(16,24,40,0.08)]"
     />
   );
 }

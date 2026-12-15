@@ -52,7 +52,7 @@ function Switch({
     >
       <span
         className={cn(
-          'inline-block h-[18px] w-[18px] rounded-full bg-white shadow-[0_1px_2px_rgba(61,59,79,0.2)] transition-transform',
+          'inline-block h-[18px] w-[18px] rounded-full bg-white shadow-[0_1px_2px_rgba(16,24,40,0.2)] transition-transform',
           checked ? 'translate-x-[18px]' : 'translate-x-[2px]'
         )}
       />

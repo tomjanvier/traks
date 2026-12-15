@@ -325,7 +325,7 @@ function NewTokenPanel({
 
   return (
     <section
-      className={`${CARD} relative p-5 shadow-[inset_0_0_0_1.5px_rgba(40,233,159,0.55),0_1px_2px_rgba(61,59,79,0.04),0_10px_32px_rgba(61,59,79,0.07)] sm:p-6`}
+      className={`${CARD} relative p-5 shadow-[inset_0_0_0_1.5px_rgba(79,70,229,0.55),0_1px_2px_rgba(16,24,40,0.04),0_10px_32px_rgba(16,24,40,0.07)] sm:p-6`}
       aria-live="polite"
     >
       <button

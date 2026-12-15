@@ -523,7 +523,7 @@ function DeleteSiteModal({
                 setConfirmText(e.target.value);
                 setError('');
               }}
-              className="h-11 px-4 text-[14px] shadow-[inset_0_0_0_1px_rgba(224,122,95,0.3)] focus:shadow-[inset_0_0_0_1.5px_rgba(224,122,95,0.6)]"
+              className="h-11 px-4 text-[14px] shadow-[inset_0_0_0_1px_rgba(229,72,77,0.3)] focus:shadow-[inset_0_0_0_1.5px_rgba(229,72,77,0.6)]"
               autoFocus
               onKeyDown={e => {
                 if (e.key === 'Enter' && canDelete) deleteSite.mutate();

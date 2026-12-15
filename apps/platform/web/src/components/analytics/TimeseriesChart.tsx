@@ -202,7 +202,7 @@ export function TimeseriesChart({
               borderRadius: '10px',
               fontSize: '12px',
               color: '#f9fafb',
-              boxShadow: '0 8px 20px rgba(61,59,79,0.25)',
+              boxShadow: '0 8px 20px rgba(16,24,40,0.25)',
             }}
             labelStyle={{ color: '#d0d5dd', marginBottom: 2 }}
             itemStyle={{ color: '#f9fafb', fontWeight: 700 }}

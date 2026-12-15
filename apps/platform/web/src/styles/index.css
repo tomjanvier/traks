@@ -171,7 +171,7 @@
   border-radius: 9999px;
 }
 
-/* Selection - mint tint */
+/* Selection - indigo tint */
 ::selection {
   background: rgba(79, 70, 229, 0.18);
 }

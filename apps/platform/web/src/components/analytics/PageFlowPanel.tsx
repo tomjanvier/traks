@@ -47,8 +47,8 @@ interface PageFlowPanelProps {
 }
 
 // Connector strokes: ink at low opacity, darker for the hovered row.
-const LINE = 'rgba(61, 59, 79, 0.14)';
-const LINE_HOT = 'rgba(61, 59, 79, 0.42)';
+const LINE = 'rgba(16,24,40, 0.14)';
+const LINE_HOT = 'rgba(16,24,40, 0.42)';
 
 function share(n: number, total: number | undefined): string {
   return total ? `${Math.round((n / total) * 100)}%` : '';
